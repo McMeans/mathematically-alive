@@ -69,6 +69,10 @@ A modelled ranking, not the committee's. `committeeRanking(season, { throughWeek
 - **Fit (in-sample):** its top 12 holds 10.8 of the committee's top 12 on average (at least 9 every season) and at least 3 of the top 4 every season. The old placeholder score (`wins − 1.5·losses + rating/10`) holds 8.9. `tests/blackbox/committee.test.ts` holds it to at least 9 every season, 10.5 on average and 3 of the top 4.
 - **Limits:** past seasons use final SP+, which includes bowl games played after the ranking. Title games are the ones `seasonFromCfbd` marks (see title games under Data; the trimmed `cfp-<year>.json` rows have no notes, so these come from the schedule); the Big 12 had none in 2014–2016, and the 2020 Pac-12 game isn't found. Group of Six champions get no champion weight.
 
+### Season Lab start week (`seasonFromWeek`, `LAB_FROM_WEEK`)
+
+`seasonFromWeek(season, week)` is the season as it stood before `week`: every game from that week on is open again, played or not, with its score dropped (earlier games, title-game results included, stand). The Season Lab runs on it (`LAB_FROM_WEEK` in `src/app/config.ts`, 13 for now: the week after the latest committee ranking, which already predates the reopened games, so they move nothing until picked). Records, standings and odds in the Lab are as of the games before that week, and any reopened game can be picked either way, overriding its real result. The team pages use the real season and are unchanged. The Lab's header says "Through" the latest game before the start week. Move `LAB_FROM_WEEK` up as the season goes.
+
 ### Live and projected ranking (`live.ts`, `projected.ts`)
 
 `liveRanking(season, { locks, titles })` is the committee's latest ranking moved by the results since it came out. Before the first committee ranking it is the stand-in's order alone. The Season Lab's projected ranking and the seeds of its projected field are this ranking with the picks (`projectedField`).

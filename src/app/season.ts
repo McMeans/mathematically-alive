@@ -1,8 +1,8 @@
 // Server-side season data and the base (no what-if) computation, shared by pages.
-import { INDEPENDENTS, explore, exploreIndependent, independentOutlook, pathTree, seasonLab, seasonOutlook, simulateNational, simulateSeason, type Season, type TeamOutlook } from "@/core";
+import { INDEPENDENTS, explore, seasonFromWeek, exploreIndependent, independentOutlook, pathTree, seasonLab, seasonOutlook, simulateNational, simulateSeason, type Season, type TeamOutlook } from "@/core";
 import data from "./data/season.json";
 
-import { ITERATIONS, SEED, SUPPORTED_CONFERENCES } from "./config";
+import { ITERATIONS, LAB_FROM_WEEK, SEED, SUPPORTED_CONFERENCES } from "./config";
 
 export const season = data as Season;
 
@@ -67,7 +67,10 @@ export const baseExploreIndependent = (teamId: number) => {
   return { outlook, games, playoffGames, board };
 };
 
-export { asOf, through } from "./dates";
+export { asOf, labThrough, through } from "./dates";
 
-/** The Season Lab with no picks, from the base national run. */
-export const baseLab = seasonLab(season, { iterations: ITERATIONS, seed: SEED, conferences: SUPPORTED_CONFERENCES, reuse: baseNational });
+/** The season as the Season Lab starts it: every game from `LAB_FROM_WEEK` on open to pick, played or not. */
+export const labSeason = seasonFromWeek(season, LAB_FROM_WEEK);
+
+/** The Season Lab with no picks. It has its own season, so its own simulation: the team pages' run doesn't fit it. */
+export const baseLab = seasonLab(labSeason, { iterations: ITERATIONS, seed: SEED, conferences: SUPPORTED_CONFERENCES });
