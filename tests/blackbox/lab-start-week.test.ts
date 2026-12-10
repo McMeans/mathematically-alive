@@ -18,8 +18,15 @@ describe("a season restarted from a week", () => {
     expect(season.games.some((g) => g.week >= 8 && g.completed)).toBe(true);
   });
 
-  it("keeps the committee's rankings and the playoff games as they were", () => {
-    expect(from.committeeRankings).toEqual(season.committeeRankings);
+  it("keeps the committee rankings released by the start week and drops later ones, which saw reopened results", () => {
+    const ids = season.teams.slice(0, 25).map((t) => t.id);
+    const rel = (week: number, postseason = false) => ({ week, postseason, teamIds: ids });
+    const s = { ...season, committeeRankings: [rel(10), rel(11), rel(12), rel(13), rel(14), rel(1, true)] };
+    expect(seasonFromWeek(s, 12).committeeRankings!.map((r) => r.week)).toEqual([10, 11, 12]);
+    expect(seasonFromWeek(s, 20).committeeRankings!.map((r) => r.week)).toEqual([10, 11, 12, 13, 14]);
+  });
+
+  it("keeps the playoff games and teams as they were", () => {
     expect(from.playoffGames).toEqual(season.playoffGames);
     expect(from.teams).toEqual(season.teams);
   });
