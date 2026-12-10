@@ -8,6 +8,7 @@ export const ITERATIONS = 20000;
 export const QUICK_ITERATIONS = 2000;
 /**
  * The Season Lab starts here: every game from this week on is open to pick, whether or not it has been played, and
- * earlier results stand (`seasonFromWeek`). Move it up as the season goes; it is the week after the latest committee ranking.
+ * earlier results stand (`seasonFromWeek`). Move it up as the season goes. Keep it after the latest committee ranking's
+ * week: a ranking released after a reopened game already counts that game's real result, even when the Lab picks it the other way.
  */
 export const LAB_FROM_WEEK = 13;
