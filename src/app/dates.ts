@@ -12,10 +12,12 @@ const asOfFormat = new Intl.DateTimeFormat("en-US", {
 export const asOf = `As of ${asOfFormat.format(Number.isNaN(Date.parse(season.fetchedAt)) ? new Date() : new Date(season.fetchedAt))}`;
 
 const dayFormat = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
-const lastPlayed = Math.max(...season.games.filter((g) => g.completed).map((g) => Date.parse(g.start)).filter((t) => !Number.isNaN(t)));
-/** "Through Oct 31": the day of the latest final game, Eastern time; the fetch time when no game is final. */
-export const through = Number.isFinite(lastPlayed) ? `Through ${dayFormat.format(new Date(lastPlayed))}` : asOf;
-
-const labLastPlayed = Math.max(...season.games.filter((g) => g.completed && g.week < LAB_FROM_WEEK).map((g) => Date.parse(g.start)).filter((t) => !Number.isNaN(t)));
+/** "Through Oct 31": the day of the latest final game before `beforeWeek`, Eastern time; the fetch time when none is final. */
+const throughBefore = (beforeWeek: number): string => {
+  const last = Math.max(...season.games.filter((g) => g.completed && g.week < beforeWeek).map((g) => Date.parse(g.start)).filter((t) => !Number.isNaN(t)));
+  return Number.isFinite(last) ? `Through ${dayFormat.format(new Date(last))}` : asOf;
+};
+/** "Through Oct 31": the day of the latest final game. */
+export const through = throughBefore(Infinity);
 /** The Season Lab's header: it starts from the games before `LAB_FROM_WEEK`, so it runs through the latest of those. */
-export const labThrough = Number.isFinite(labLastPlayed) ? `Through ${dayFormat.format(new Date(labLastPlayed))}` : asOf;
+export const labThrough = throughBefore(LAB_FROM_WEEK);

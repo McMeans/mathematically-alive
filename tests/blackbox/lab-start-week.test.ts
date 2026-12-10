@@ -18,6 +18,19 @@ describe("a season restarted from a week", () => {
     expect(season.games.some((g) => g.week >= 8 && g.completed)).toBe(true);
   });
 
+  it("keeps the committee's rankings and the playoff games as they were", () => {
+    expect(from.committeeRankings).toEqual(season.committeeRankings);
+    expect(from.playoffGames).toEqual(season.playoffGames);
+    expect(from.teams).toEqual(season.teams);
+  });
+
+  it("keeps a title game final when it comes before the start week, and reopens one from the start week on", () => {
+    const title = { ...season.games.find((g) => g.completed && g.week === 7)!, titleGame: true };
+    const s = { ...season, games: season.games.map((g) => (g.id === title.id ? title : g)) };
+    expect(seasonFromWeek(s, 8).games.find((g) => g.id === title.id)).toEqual(title);
+    expect(seasonFromWeek(s, 7).games.find((g) => g.id === title.id)).toMatchObject({ titleGame: true, completed: false, homePoints: null });
+  });
+
   it("rolls records back to the games before that week, and leaves the season it was given alone", () => {
     const team = season.teams.find((t) => t.conference === "SEC")!.id;
     const before = (s: typeof season) => { const r = teamRecord(s, team); return r.wins + r.losses; };

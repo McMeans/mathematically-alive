@@ -1,5 +1,5 @@
 // Server-side season data and the base (no what-if) computation, shared by pages.
-import { INDEPENDENTS, explore, seasonFromWeek, exploreIndependent, independentOutlook, pathTree, seasonLab, seasonOutlook, simulateNational, simulateSeason, type Season, type TeamOutlook } from "@/core";
+import { INDEPENDENTS, explore, exploreIndependent, independentOutlook, pathTree, seasonFromWeek, seasonLab, seasonOutlook, simulateNational, simulateSeason, type Season, type TeamOutlook } from "@/core";
 import data from "./data/season.json";
 
 import { ITERATIONS, LAB_FROM_WEEK, SEED, SUPPORTED_CONFERENCES } from "./config";
