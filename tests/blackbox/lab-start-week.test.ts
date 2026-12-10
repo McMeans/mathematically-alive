@@ -26,6 +26,12 @@ describe("a season restarted from a week", () => {
     expect(seasonFromWeek(s, 20).committeeRankings!.map((r) => r.week)).toEqual([10, 11, 12, 13, 14]);
   });
 
+  it("leaves a season without committee rankings without them", () => {
+    const bare = { ...season };
+    delete bare.committeeRankings;
+    expect("committeeRankings" in seasonFromWeek(bare, 8)).toBe(false);
+  });
+
   it("keeps the playoff games and teams as they were", () => {
     expect(from.playoffGames).toEqual(season.playoffGames);
     expect(from.teams).toEqual(season.teams);
