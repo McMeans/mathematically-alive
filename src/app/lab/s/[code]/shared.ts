@@ -1,11 +1,12 @@
 // A shared Lab link's picks, run once per link on the server: a small run (the card needs only the field's order and
 // the favourite), and only so many a minute. Loads the season itself rather than `@/app/season`, which runs the full
 // no-picks simulations on import.
-import { decodeLabBracket, decodeLabLocks, encodeLabBracket, encodeLabLocks, labCard, readLabShareCode, seasonLab, type LabCard, type Season } from "@/core";
-import { SEED, SUPPORTED_CONFERENCES } from "@/app/config";
+import { decodeLabBracket, decodeLabLocks, encodeLabBracket, encodeLabLocks, labCard, readLabShareCode, seasonFromWeek, seasonLab, type LabCard, type Season } from "@/core";
+import { LAB_FROM_WEEK, SEED, SUPPORTED_CONFERENCES } from "@/app/config";
 import data from "@/app/data/season.json";
 
-const season = data as Season;
+// The Lab's season, from its start week, so a link decodes and runs exactly as the Lab page does.
+const season = seasonFromWeek(data as Season, LAB_FROM_WEEK);
 // Every open game, title and bracket pick fits well under this; anything longer isn't a Lab link.
 const MAX_CODE = 2048;
 const KEEP = 200;

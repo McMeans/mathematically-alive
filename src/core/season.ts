@@ -432,6 +432,22 @@ function projectedFlexGames(year: number, teams: Map<number, Team>, games: Game[
   return out;
 }
 
+/**
+ * The season as it stood before `week`: every game from that week on is open again, whatever its real result, so the
+ * Season Lab can start from a fixed week and let a visitor play it out (the real results of those weeks are
+ * dropped, not kept). Earlier games, the title games' results included, are untouched. Committee rankings released
+ * after the start (CFBD week past `week`: release week w follows the games of week w - 1) are dropped too, since they
+ * already count the reopened games' real results; the latest one kept predates them, so they move nothing until picked.
+ */
+export function seasonFromWeek(season: Season, week: number): Season {
+  const rankings = season.committeeRankings?.filter((r) => !r.postseason && r.week <= week);
+  return {
+    ...season,
+    ...(season.committeeRankings ? { committeeRankings: rankings } : {}),
+    games: season.games.map((g) => (g.completed && g.week >= week ? { ...g, completed: false, homePoints: null, awayPoints: null } : g)),
+  };
+}
+
 export type TeamRecord = {
   wins: number;
   losses: number;
