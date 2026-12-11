@@ -290,7 +290,10 @@ never prose, and never in the band's cells. No row when there's no detail.
 ### Site bar and search
 
 `SiteBar` (`src/app/SiteBar.tsx`) is the same on every page: the mark (with the name from `lg`), the nav, team search,
-and "Through Oct 31" (from `md`, with the as-of time in its `title`). Nav items and the date never wrap. Nav items
+"Through Oct 31" (from `md`, with the as-of time in its `title`), and last the maker's lm
+signature (`LmMark`, `src/app/LmMark.tsx`): a 30px `board-muted` stroke in a 44px-tall link behind a `board-line`
+divider that lights `lamp` and redraws itself on hover or focus (skipped under reduced motion), linking to
+lukemcmeans.com in a new tab. Nav items and the date never wrap. Nav items
 keep a 28px look; below `lg` an extended hit area makes them 44px. The not-found page has the bar too. The current nav item is a `span` on the cream plate with
 `aria-current="page"`; the others are links in `board-muted` that light to white on hover.
 
