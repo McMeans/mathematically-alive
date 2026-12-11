@@ -44,7 +44,7 @@ export function SiteBar({ current, teams, lab, through, asOf, find }: {
       <div className="ml-auto flex items-center gap-4">
         {find && find.length > 0 && <TeamSearch teams={find} />}
         <span title={asOf} className="hidden whitespace-nowrap text-[13px] text-board-muted md:inline">{through}</span>
-        <LmMark className="relative flex h-11 w-[46px] shrink-0 items-center border-l border-board-line pl-4 text-board-muted transition-colors hover:text-lamp focus-visible:text-lamp lg:h-auto" />
+        <LmMark className="relative flex h-11 w-[46px] shrink-0 items-center border-l border-board-line pl-4 text-board-muted transition-colors hover:text-lamp focus-visible:text-lamp" />
       </div>
     </div>
   );

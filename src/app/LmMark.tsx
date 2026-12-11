@@ -8,8 +8,9 @@ const PATHS = [
   "M 93 133 A 30 30 0 0 0 123 103 L 123 40.5 A 29.5 29.5 0 0 1 182 40.5 L 182 144",
   "M 182 40.5 A 29.75 29.75 0 0 1 241.5 40.5 L 241.5 103 A 30 30 0 0 0 271.5 133 L 273 133",
 ];
-// [start ms, duration ms] for each stroke; 729ms in all.
+// [start ms, duration ms] for each stroke.
 const SEG = [[0, 293], [260, 400], [396, 333]];
+const TOTAL = Math.max(...SEG.map(([s, d]) => s + d));
 
 export function LmMark({ className = "" }: { className?: string }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -27,14 +28,14 @@ export function LmMark({ className = "" }: { className?: string }) {
         const k = Math.max(0, Math.min(1, (t - o.s) / o.d));
         o.p.style.strokeDashoffset = `${o.len * Math.pow(1 - k, 2.35)}`;
       });
-      if (t < 729) requestAnimationFrame(step);
+      if (t < TOTAL) requestAnimationFrame(step);
       else { ps.forEach((o) => { o.p.style.strokeDasharray = ""; o.p.style.strokeDashoffset = ""; }); busy.current = false; }
     };
     requestAnimationFrame(step);
   };
 
   return (
-    <a href="https://lukemcmeans.com" target="_blank" rel="noopener" aria-label="Made by Luke McMeans" title="Made by Luke McMeans"
+    <a href="https://lukemcmeans.com" target="_blank" rel="noopener noreferrer" aria-label="Made by Luke McMeans" title="Made by Luke McMeans"
       onMouseEnter={draw} onFocus={draw} className={className}>
       <svg ref={svg} viewBox="-12 -6 298 160" aria-hidden className="block h-auto w-full overflow-visible">
         {PATHS.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={21.5} strokeLinecap="butt" strokeLinejoin="round" />)}
