@@ -1,6 +1,6 @@
 # Mathematically Alive: spec
 
-What the app is, how its numbers are made, and the rules the code follows. Read this with `CLAUDE.md`, which covers layout, testing rules and the checks a change must pass.
+What the app is, how its numbers are made, and the rules the code follows. Read this with `AGENTS.md`, which covers layout, testing rules and the checks a change must pass.
 
 ## What it is
 
@@ -309,13 +309,13 @@ FBS independents (`INDEPENDENTS`, CFBD's "FBS Independents"; an FBS team with no
   - "Results elsewhere for the playoff" under the weeks: `playoffGames`, recomputed with each what-if in the worker.
   - The header shows "Through <day of the latest final game>", with the fetch time on hover. The team picker shows the record under the name. The page's actions are Undo (back through the last 50 changes to the picks, a Reset included; a link's own picks are the starting point, not a step), Reset and Share, as in the Lab, with an "Open picks in Lab" link.
   - An independent's page: its remaining games, each a Win and Lose table under one CFP column with its chance to win; "Results elsewhere for the playoff"; and on the right its playoff odds (with "Today" once picks are in), its route, bye and national-title odds and its picks. Phones pin playoff, bye and national-title tiles. What-ifs go through the same worker (`conference` null).
-- **Brand:** see `CLAUDE.md`. Space Grotesk and Inter; navy, turf, marker and mist colors; light-only.
+- **Brand:** see `AGENTS.md`. Space Grotesk and Inter; navy, turf, marker and mist colors; light-only.
 
 ## Constraints
 
 - CFBD free tier only. No paid services. The repo owner deploys; agents don't deploy or touch DNS.
 - Never print or commit secrets (the CFBD key, tokens).
-- Every behavior change in `src/core` ships with black-box tests (`tests/blackbox`, importing only `@/core`). The coverage gate is 85% (`.claude/skills/coverage-gate/gate.sh`) and must not be lowered without asking.
+- Every behavior change in `src/core` ships with black-box tests (`tests/blackbox`, importing only `@/core`). The coverage gate is 85% (`scripts/coverage-gate.sh`) and must not be lowered without asking.
 - The repo owner merges PRs.
 
 ## Known limits and open ideas

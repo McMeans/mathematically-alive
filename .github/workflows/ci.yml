@@ -24,7 +24,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
       - name: Tests and black-box coverage gate
-        run: .claude/skills/coverage-gate/gate.sh
+        run: scripts/coverage-gate.sh
       - name: Build
         run: pnpm build
 
@@ -52,7 +52,7 @@ jobs:
             --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*),Bash(git diff:*),Bash(git log:*),Edit(//tmp/**),Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment"
           prompt: |
             Review PR #${{ github.event.pull_request.number }} in ${{ github.repository }} using the checks in
-            .claude/skills/pr-review/SKILL.md. Skip its coverage gate step and its output and posting
+            .agents/skills/pr-review/SKILL.md. Skip its coverage gate step and its output and posting
             sections: the test job runs the gate, and the format below replaces them.
 
             Sort every finding into one tier:

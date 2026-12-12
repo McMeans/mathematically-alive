@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "gate": ".claude/skills/coverage-gate/gate.sh",
+    "gate": "scripts/coverage-gate.sh",
     "data": "tsx --env-file-if-exists=.env.local scripts/fetch-season.ts",
     "fixture": "tsx --env-file-if-exists=.env.local scripts/make-fixture.ts",
     "cfp": "tsx --env-file-if-exists=.env.local scripts/fetch-cfp.ts",
