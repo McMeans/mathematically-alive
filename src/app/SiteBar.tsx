@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { Logo } from "@/app/Logo";
+import { LmMark } from "@/app/LmMark";
 import { teamMatch } from "@/core";
 import { TeamLogo } from "@/app/explorer/Board";
 
@@ -12,7 +13,7 @@ export type FindTeam = { id: number; name: string; /** "UVA": found by it too. *
 
 /**
  * The top bar, the same on every page: the mark, Teams and Season Lab (the current one lit as a cream plate), a team
- * search when `find` lists the teams, and how current the data is. Conferences live in the team picker, not here.
+ * search when `find` lists the teams, how current the data is, and the maker's lm mark. Conferences live in the team picker, not here.
  */
 export function SiteBar({ current, teams, lab, through, asOf, find }: {
   /** The page this is, lit as a cream plate; null on a page that is neither (the not-found page). */
@@ -43,6 +44,7 @@ export function SiteBar({ current, teams, lab, through, asOf, find }: {
       <div className="ml-auto flex items-center gap-4">
         {find && find.length > 0 && <TeamSearch teams={find} />}
         <span title={asOf} className="hidden whitespace-nowrap text-[13px] text-board-muted md:inline">{through}</span>
+        <LmMark className="relative flex h-11 w-[46px] shrink-0 items-center border-l border-board-line pl-4 text-board-muted transition-colors hover:text-lamp focus-visible:text-lamp" />
       </div>
     </div>
   );

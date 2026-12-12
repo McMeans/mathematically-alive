@@ -4,7 +4,7 @@
       "Bash(pnpm lint)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm test)",
-      "Bash(.claude/skills/coverage-gate/gate.sh)"
+      "Bash(scripts/coverage-gate.sh)"
     ]
   }
 }

@@ -4,3 +4,9 @@
 export const SUPPORTED_CONFERENCES: readonly string[] = ["ACC", "Big 12", "SEC", "Big Ten", "Mid-American", "Conference USA", "Mountain West", "American Athletic", "Pac-12", "Sun Belt"];
 export const SEED = 2026;
 export const ITERATIONS = 20000;
+/**
+ * The Season Lab starts here: every game from this week on is open to pick, whether or not it has been played, and
+ * earlier results stand (`seasonFromWeek`). Move it up as the season goes. Committee rankings released after it are
+ * left out of the Lab (they already count reopened games' real results).
+ */
+export const LAB_FROM_WEEK = 13;

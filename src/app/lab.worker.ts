@@ -1,8 +1,8 @@
 // The Season Lab's simulations and link codec, off the main thread (the codec needs the whole season, which only
 // this worker loads). Each pick answers twice: an estimate at once (the last full run's seasons the pick doesn't
 // change), then the full run, which copies those seasons and plays the rest. A newer pick skips an older one's full run.
-import { decodeLabBracket, decodeLabLocks, decodeLocks, decodeTitlePick, encodeLabLocks, fillLabLocks, labChanges, labHeld, labTeamOdds, seasonLab, simulateBracket, type BracketGame, type LabBracketPicks, type LabChanges, type LabFill, type LabHeld, type LabLocks, type LabTeamOdds, type Season, type SeasonLab } from "@/core";
-import { ITERATIONS, SEED, SUPPORTED_CONFERENCES } from "./config";
+import { decodeLabBracket, decodeLabLocks, decodeLocks, decodeTitlePick, encodeLabLocks, fillLabLocks, labChanges, labHeld, labTeamOdds, seasonFromWeek, seasonLab, simulateBracket, type BracketGame, type LabBracketPicks, type LabChanges, type LabFill, type LabHeld, type LabLocks, type LabTeamOdds, type Season, type SeasonLab } from "@/core";
+import { ITERATIONS, LAB_FROM_WEEK, SEED, SUPPORTED_CONFERENCES } from "./config";
 
 /** Fewest seasons an estimate counts to be shown: fewer and the full run's numbers come alone. */
 const MIN_ESTIMATE = 2000;
@@ -36,7 +36,7 @@ export type LabResponse =
   | { kind: "bracketed"; id: number; key: string; picks: Record<number, number> }
   | { kind: "error"; id: number };
 
-const season = data as Season;
+const season = seasonFromWeek(data as Season, LAB_FROM_WEEK);
 const base = { iterations: ITERATIONS, seed: SEED, conferences: SUPPORTED_CONFERENCES };
 const none = (): LabLocks => ({ games: {}, titles: {}, bracket: {} });
 /**
