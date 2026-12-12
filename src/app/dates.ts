@@ -1,9 +1,8 @@
 // When the season data runs through, for page headers and share images. Light: no simulation on import.
-import type { Season } from "@/core";
 import { LAB_FROM_WEEK } from "./config";
-import data from "./data/season.json";
+import { seasonData } from "./seasonData";
 
-const season = data as Season;
+const season = seasonData;
 
 const asOfFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
