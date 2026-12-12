@@ -6,11 +6,11 @@ import { projectedField } from "./projected";
 import { simulateNational, titleRace, type NationalResult } from "./national";
 import { COMMITTEE_WEIGHTS as W } from "./committee-weights";
 import { playsTitleGame, powerConferences } from "./committee";
-import { conferenceName, conferenceShort, formatFine, formatOdds, formatSideOdds, shownChange } from "./paths";
+import { conferenceName, conferenceShort, formatFine, raceWords, formatOdds, formatSideOdds, shownChange } from "./paths";
 import { announcedField, bracketGames, bracketRoundNames, findFormat, type BracketRound, type FieldSize } from "./playoff";
 import { INDEPENDENTS, teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, mix, mulberry32, neutralOdds } from "./sim";
-import { provenStatus, type ProvenStatus } from "./proof";
+import { inEveryDraw, provenStatus, type ProvenStatus } from "./proof";
 import { pairKey } from "./steps";
 import { conferenceData, decidedTitleGame } from "./tiebreak";
 import { nationalView, type NationalView } from "./view";
@@ -109,6 +109,12 @@ export type LabConference = {
   conference: string;
   /** Display name: "MAC", "SEC". */
   name: string;
+  /**
+   * It plays a title game this season. Without one (the power conferences from 2027) the race is for first place:
+   * `teams` are its likeliest champions, `matchup.teams[0]` is the champion once the picks settle it, and there is
+   * no game to pick (`final` null).
+   */
+  titleGame: boolean;
   /** The team picked to win its title game, or null. */
   picked: number | null;
   /** Members with any chance of playing in the title game, likeliest first. */
@@ -239,6 +245,7 @@ export function seasonLab(season: Season, opts: LabOptions): SeasonLab {
   const conferences = national.conferences.map((conference): LabConference => ({
     conference,
     name: conferenceName(conference),
+    titleGame: playsTitleGame(conference, season.year),
     picked: locks.titles[conference] ?? null,
     teams: national.teams
       .filter((t) => t.conference === conference && (t.titleGame ?? 0) > 0)
@@ -248,7 +255,7 @@ export function seasonLab(season: Season, opts: LabOptions): SeasonLab {
         const m = tables.get(conference)!.matchup;
         // Or one every sampled season puts in that the proof confirms (a small budget keeps picks quick; a proof that
         // runs out leaves ">99%").
-        const settled = (m?.exact === true && m.teams.includes(t.teamId))
+        const settled = (m?.exact === true && (m.teams[0] === t.teamId || (playsTitleGame(conference, season.year) && m.teams[1] === t.teamId)))
           || (t.titleGame === 1 && provenOnce(season, conference, t.teamId, locks.games, RACE_PROOF_BUDGET) === "clinched");
         const game = formatSideOdds(t.titleGame!, settled ? "clinched" : "alive");
         // With the settled game's winner picked, the title is settled too.
@@ -256,7 +263,8 @@ export function seasonLab(season: Season, opts: LabOptions): SeasonLab {
         const title = formatSideOdds(t.champion!, settled && pick !== undefined ? (pick === t.teamId ? "clinched" : "eliminated") : "alive");
         return {
           teamId: t.teamId, titleGame: t.titleGame!, champion: t.champion!,
-          text: `Title game ${game} · champion ${title}`,
+          // With no title game, first place is the title: one number.
+          text: playsTitleGame(conference, season.year) ? `Title game ${game} · champion ${title}` : `Title ${game}`,
           titleGameText: game, championText: title,
         };
       }),
@@ -323,6 +331,7 @@ export function seasonLab(season: Season, opts: LabOptions): SeasonLab {
 /** The matchup to pick a title-game winner in: the exact one, or the two likeliest teams. Its odds are the game's, at a
  * neutral site, so picking a winner doesn't move them. */
 function labFinal(c: LabConference, season: Season): LabFinal | null {
+  if (!c.titleGame) return null;
   const pair: [number, number] | null = c.matchup?.exact ? c.matchup.teams : c.teams.length >= 2 ? [c.teams[0].teamId, c.teams[1].teamId] : null;
   if (!pair) return null;
   const a = neutralOdds(season)(pair[0], pair[1], 0, 0);
@@ -419,9 +428,11 @@ export function labChanges(season: Season, before: SeasonLab, after: SeasonLab):
     if (!o) continue;
     const field = t.playoff && o.playoff ? { what: "field" as const, before: o.playoff.field, after: t.playoff.field } : null;
     const title = t.titleGame !== null && o.titleGame !== null ? { what: "title game" as const, before: o.titleGame, after: t.titleGame } : null;
+    // With no title game, the race is for the title itself.
+    const raced = t.conference !== null && !playsTitleGame(t.conference, season.year) ? "title" : "title game";
     const best = [field, title].filter((m) => m !== null).sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before))[0];
     if (!best || Math.abs(best.after - best.before) < MOVE) continue;
-    const label = best.what === "field" ? "playoff" : "title game";
+    const label = best.what === "field" ? "playoff" : raced;
     movers.push({ teamId: t.teamId, ...best, text: `${name(t.teamId)}: ${label} ${formatOdds(best.before)} → ${formatOdds(best.after)}` });
   }
   movers.sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before) || a.teamId - b.teamId);
@@ -643,12 +654,17 @@ function standingsWithPicks(
   // The draw is never used for an exact matchup (it marks the matchup inexact), so any fixed stream will do.
   const decided = decidedTitleGame(data, set, winnerOf, { draw: () => 0 });
   if (!decided) return { standings, matchup: null };
+  const how = decided.steps.length === 0 ? "decided by record" : `decided by tiebreak: ${decided.steps.join(", then ")}`;
+  const luck = `Comes down to the ${decided.steps.filter((s) => UNSETTLED.has(s)).join(" and ")} tiebreak, which picks can't settle. The odds below are simulated.`;
+  if (!data.titleGame) {
+    // First place alone: settled when the first team stays first whatever the draws and the ranking stand-in do.
+    const exact = inEveryDraw(data, decided.teams[0], winnerOf, false);
+    const text = exact ? `${names.get(decided.teams[0])} wins the ${conferenceName(conference)}, ${how}.` : luck;
+    return { standings, matchup: { teams: decided.teams, exact, steps: decided.steps, text } };
+  }
   const exact = !decided.steps.some((s) => UNSETTLED.has(s));
   const vs = `${names.get(decided.teams[0])} vs. ${names.get(decided.teams[1])}`;
-  const how = decided.steps.length === 0 ? "decided by record" : `decided by tiebreak: ${decided.steps.join(", then ")}`;
-  const text = exact
-    ? `${vs}, ${how}.`
-    : `Comes down to the ${decided.steps.filter((s) => UNSETTLED.has(s)).join(" and ")} tiebreak, which picks can't settle. The odds below are simulated.`;
+  const text = exact ? `${vs}, ${how}.` : luck;
   return { standings, matchup: { teams: decided.teams, exact, steps: decided.steps, text } };
 }
 
@@ -662,6 +678,8 @@ export type LabTeamOdds = {
   playoffText: string;
   titleGameText: string;
   championText: string;
+  /** What the race odds are called where space is tight: "Title game", or "Win SEC" for a league with no title game. */
+  raceLabel: string;
 };
 
 /**
@@ -685,6 +703,7 @@ export function labTeamOdds(season: Season, lab: SeasonLab, teamId: number): Lab
   return {
     teamId, playoff, titleGame: t.titleGame, champion: t.champion,
     playoffText: show(playoff), titleGameText: show(t.titleGame, status), championText: show(t.champion, title),
+    raceLabel: titled ? raceWords(t.conference!, season.year).short : "Title game",
   };
 }
 

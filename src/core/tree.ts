@@ -21,7 +21,7 @@ import { FAINT, OVERALL, SCENARIO, isClear } from "./signal";
 import { gameWinProbability, simulateSeason, tiebreakDraw, type SimResult } from "./sim";
 import { likeliestWayIn, trimWay, type WayIn } from "./likeliest";
 import { provenStatus, type ProvenStatus } from "./proof";
-import { championshipFromData, conferenceData, countsNonConference, luckSteps } from "./tiebreak";
+import { championshipFromData, conferenceData, countsNonConference, luckSteps, reachesGoal } from "./tiebreak";
 
 export type TreeOptions = PathOptions & {
   /** How many of the team's next unplayed conference games to branch on. Default: all of them (at most 12). */
@@ -359,8 +359,7 @@ export function pathTree(season: Season, opts: TreeOptions, shared?: SimResult, 
     let b = 0;
     for (let k = 0; k < depth; k++) if (winnerAt(levels[k].i) !== teamId) b |= 1 << (depth - 1 - k);
     const rand = tiebreakDraw(seed, iteration, conference);
-    const [x, y] = championshipFromData(data, (g: Game) => winnerAt(gameIndex.get(g.id)!), { draw: rand, rank: teams.rank });
-    const reached = x === teamId || y === teamId;
+    const reached = reachesGoal(data, championshipFromData(data, (g: Game) => winnerAt(gameIndex.get(g.id)!), { draw: rand, rank: teams.rank }), teamId);
     if (reached) reachedAt[iteration] = 1;
     count[b]++;
     if (reached) inTitle[b]++;
@@ -446,8 +445,8 @@ export function pathTree(season: Season, opts: TreeOptions, shared?: SimResult, 
     const proof = node.odds === 1 || node.odds === 0 ? proven(prefixLocks(path)) : "open";
     if (proof === "open" && node.odds === 1) return { ...node, verdict: ">99%" };
     if (proof === "open" && node.odds === 0) return { ...node, verdict: "<0.1%" };
-    if (node.odds === 1) return stop("in", "In", `In the title game whatever else happens.${left}`);
-    if (node.odds === 0) return stop("out", "Out", `Can't make the title game from here: no combination of other results gets there.${left}`);
+    if (node.odds === 1) return stop("in", "In", data.titleGame ? `In the title game whatever else happens.${left}` : `Wins the ${conferenceName(conference)} whatever else happens.${left}`);
+    if (node.odds === 0) return stop("out", "Out", data.titleGame ? `Can't make the title game from here: no combination of other results gets there.${left}` : `Can't win the ${conferenceName(conference)} from here: no combination of other results puts it first.${left}`);
     return node;
   };
 
@@ -515,8 +514,7 @@ export function pathTree(season: Season, opts: TreeOptions, shared?: SimResult, 
   const simulatedOdds = (locks: Record<number, number>, n: number): number => {
     let hit = 0;
     simulateSeason(season, { iterations: n, seed, locks }).forEachIteration((it, winnerAt, teams) => {
-      const [x, y] = championshipFromData(data, (g: Game) => winnerAt(gameIndex.get(g.id)!), { draw: tiebreakDraw(seed, it, conference), rank: teams.rank });
-      if (x === teamId || y === teamId) hit++;
+      if (reachesGoal(data, championshipFromData(data, (g: Game) => winnerAt(gameIndex.get(g.id)!), { draw: tiebreakDraw(seed, it, conference), rank: teams.rank }), teamId)) hit++;
     });
     return hit / n;
   };
@@ -619,8 +617,7 @@ export function pathTree(season: Season, opts: TreeOptions, shared?: SimResult, 
       if (it >= n) return;
       toFlip.forEach(({ g, gi, other }, k) => {
         const flipped = (x: Game): number => (x.id === g.id ? other : winnerAt(gameIndex.get(x.id)!));
-        const [x, y] = championshipFromData(data, flipped, { draw: tiebreakDraw(seed, it, conference), rank: (id) => teams.rankIf(id, gi) });
-        if (x === teamId || y === teamId) hits[k]++;
+        if (reachesGoal(data, championshipFromData(data, flipped, { draw: tiebreakDraw(seed, it, conference), rank: (id) => teams.rankIf(id, gi) }), teamId)) hits[k]++;
       });
     });
     toFlip.forEach(({ g, other }, k) => {

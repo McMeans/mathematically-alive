@@ -1,7 +1,7 @@
 // A team page's share image: the team, its record, and the header's odds (playoff, title game, conference title),
 // worded by the same core functions as the page, so a shared link previews what the page opens on.
 import { ImageResponse } from "next/og";
-import { INDEPENDENTS, conferenceShort, formatChampion, formatPlayoff, formatRecord, formatTitleOdds, liveRanks, oddsLabels } from "@/core";
+import { INDEPENDENTS, formatChampion, formatPlayoff, formatRecord, formatTitleOdds, liveRanks, oddsLabels, raceWords } from "@/core";
 import { CREAM, DEEP, INK, LAMP, MUTED, READING, frame, imageOptions, logoData, masthead } from "@/app/og";
 import { baseExploreIndependent, baseTeamOutlook, conferenceOf, season, through } from "@/app/season";
 
@@ -24,12 +24,14 @@ export function teamScores(teamId: number): { name: string; rank: string | null;
   }
   const me = baseTeamOutlook(teamId, conference);
   const labels = oddsLabels(conference);
+  const words = raceWords(conference, season.year);
   return {
     name: team.name, rank: ranks[teamId] ?? null, record: formatRecord(me.record, conference),
     scores: [
       { label: `${labels.playoff}*`, value: formatPlayoff(me.playoff, me.cfp, me.status, me.autoBid, me.postseasonBan) },
-      { label: `${conferenceShort(conference)} title game`, value: formatTitleOdds(me.titleGame, me.status) },
-      { label: labels.champion, value: formatChampion(me) },
+      { label: words.label, value: formatTitleOdds(me.titleGame, me.status) },
+      // With no title game, winning the race is winning the conference: one number, not two.
+      ...(words.titleGame ? [{ label: labels.champion, value: formatChampion(me) }] : []),
     ],
   };
 }

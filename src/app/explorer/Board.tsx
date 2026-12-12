@@ -97,7 +97,7 @@ export function Outcome({ label, shortLabel, chance, nums, picked, small, onClic
 }
 
 /** Playoff odds by final record, and the ways in: bullets when there's more than one. */
-export function WhatItTakes({ board }: { board: TeamBoard }) {
+export function WhatItTakes({ board, raceLabel = "Title game" }: { board: TeamBoard; /** The race's short label: "Title game", "Win SEC" (`raceWords`). */ raceLabel?: string }) {
   const best = board.records[0];
   return (
     <section aria-labelledby="takes" className="mb-8">
@@ -114,7 +114,7 @@ export function WhatItTakes({ board }: { board: TeamBoard }) {
           <div key={r.record} className={`flex flex-col gap-1 bg-board-deep px-4 pb-3.5 pt-3 text-board-muted ${r === best ? "shadow-[inset_0_3px_0_var(--color-lamp)]" : ""} ${all.length % 2 === 1 && k === all.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}>
             <span className={`cond text-[15px] font-bold tracking-[0.06em] ${r === best ? "text-lamp" : ""}`}>{r.label}</span>
             <Lit value={r.playoffText} className="text-[34px] text-white" />
-            {r.titleGameText && <span className="text-xs text-board-text">Title game <b className="font-bold text-white">{r.titleGameText}</b></span>}
+            {r.titleGameText && <span className="text-xs text-board-text">{raceLabel} <b className="font-bold text-white">{r.titleGameText}</b></span>}
             <span className="text-xs">{r.likely}</span>
           </div>
         ))}

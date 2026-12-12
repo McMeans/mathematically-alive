@@ -8,7 +8,8 @@ import { simulateSeason, tiebreakDraw, type SimResult } from "./sim";
 import { provenStatus } from "./proof";
 import { INDEPENDENTS, type Game, type Season, type TeamRecord } from "./season";
 import { OVERALL, isClear } from "./signal";
-import { championshipFromData, conferenceData } from "./tiebreak";
+import { championshipFromData, conferenceData, reachesGoal } from "./tiebreak";
+import { playsTitleGame } from "./committee";
 
 export type PathOptions = {
   conference: string;
@@ -133,6 +134,48 @@ export const conferenceName = (conference: string): string => CONFERENCE_NAMES[c
 /** The short form, where space is tight ("MW", "SBC"); otherwise the display name. */
 export const conferenceShort = (conference: string): string => CONFERENCE_NAMES[conference]?.short ?? conference;
 
+/**
+ * How a conference's race is named in a season. With a title game, the race is for a place in it. Without one (the
+ * ACC, Big 12, Big Ten and SEC from 2027) it is for first place, which is the title itself, so it is worded as
+ * winning the conference.
+ */
+export type RaceWords = {
+  /** The conference plays a title game that season. */
+  titleGame: boolean;
+  /** The race's odds as a tile or column: "SEC title game", "Win SEC". */
+  label: string;
+  /** The same where space is tight: "Title game", "Win SEC". */
+  short: string;
+  /** The odds in a sentence, after the team: "SEC title-game odds", "SEC title odds". */
+  odds: string;
+  /** The odds as a heading: "Title-game odds", "Title odds". */
+  oddsHeading: string;
+  /** Making it, after the team: "makes the SEC title game", "wins the SEC". */
+  makes: string;
+  /** Making it, after "can't" or "to": "make the SEC title game", "win the SEC". */
+  make: string;
+  /** "making the SEC title game", "winning the SEC". */
+  making: string;
+  /** In it for sure, after the team: "is in the SEC title game", "wins the SEC". */
+  isIn: string;
+};
+
+/** The words for a conference's race in a season (`RaceWords`). */
+export function raceWords(conference: string, year: number): RaceWords {
+  const name = conferenceName(conference);
+  const short = conferenceShort(conference);
+  if (playsTitleGame(conference, year)) {
+    return {
+      titleGame: true, label: `${short} title game`, short: "Title game", odds: `${name} title-game odds`, oddsHeading: "Title-game odds",
+      makes: `makes the ${name} title game`, make: `make the ${name} title game`, making: `making the ${name} title game`, isIn: `is in the ${name} title game`,
+    };
+  }
+  return {
+    titleGame: false, label: `Win ${short}`, short: `Win ${short}`, odds: `${name} title odds`, oddsHeading: "Title odds",
+    makes: `wins the ${name}`, make: `win the ${name}`, making: `winning the ${name}`, isIn: `wins the ${name}`,
+  };
+}
+
 /** What each odds tile is called. */
 export type OddsLabels = {
   titleGame: string; champion: string; playoff: string; winOut: string; beta: string; conferenceRecord: string; mustWin: string; nonConference: string;
@@ -252,8 +295,9 @@ export function formatChampion(o: Pick<TeamOutlook, "champion" | "status" | "tit
  * on every result: "Out of the Big Ten title game. Playoff odds only." Null while the team can still play in it, and
  * once it has played it.
  */
-export function titleGameOutLine(conference: string, o: Pick<TeamOutlook, "status" | "titleResult">): string | null {
+export function titleGameOutLine(conference: string, o: Pick<TeamOutlook, "status" | "titleResult">, year?: number): string | null {
   if (o.status !== "eliminated" || o.titleResult) return null;
+  if (year !== undefined && !playsTitleGame(conference, year)) return `Can't win the ${conferenceName(conference)}. Playoff odds only.`;
   return `Out of the ${conferenceName(conference)} title game. Playoff odds only.`;
 }
 
@@ -310,8 +354,7 @@ export function teamPath(season: Season, opts: PathOptions, shared?: SimResult):
 
   sim.forEachIteration((iteration, winnerAt, teams) => {
     const rand = tiebreakDraw(seed, iteration, conference);
-    const [a, b] = championshipFromData(data, (g: Game) => winnerAt(gameIndex.get(g.id)!), { draw: rand, rank: teams.rank });
-    const reached = a === teamId || b === teamId;
+    const reached = reachesGoal(data, championshipFromData(data, (g: Game) => winnerAt(gameIndex.get(g.id)!), { draw: rand, rank: teams.rank }), teamId);
     if (reached) inTitle++;
     if (own.length > 0 && own.every(({ i }) => winnerAt(i) === teamId)) {
       outN++;
@@ -370,6 +413,7 @@ export function teamPath(season: Season, opts: PathOptions, shared?: SimResult):
   const barred = season.teams.find((t) => t.id === teamId)?.postseasonBan === true;
   const decided = data.decided;
   const title = `${conferenceName(conference)} title game`;
+  const words = raceWords(conference, season.year);
   if (decided) {
     const [home, away] = [name(decided.homeId), name(decided.awayId)];
     const plays = decided.homeId === teamId || decided.awayId === teamId;
@@ -380,15 +424,15 @@ export function teamPath(season: Season, opts: PathOptions, shared?: SimResult):
         : w === team ? `${team} won the ${title}, ${finalScore(decided)} over ${other}.`
         : `${team} lost the ${title} to ${other}, ${finalScore(decided)}.`;
     } else summary = plays ? `${team} plays ${other} in the ${title}, ${when(decided)}.` : `${team} didn't make the ${title}: ${home} and ${away} play for it.`;
-  } else if (barred) summary = `${team} is barred from the postseason this season, so it can't play in the ${conferenceName(conference)} title game.`;
-  else if (status === "clinched") summary = `${team} is in the ${conferenceName(conference)} title game whatever happens.`;
-  else if (status === "eliminated") summary = `${team} can't make the ${conferenceName(conference)} title game: no combination of remaining results gets it there.`;
-  else if (ifWinOut !== null) summary = `Win out and ${team} makes the ${conferenceName(conference)} title game ${formatOdds(ifWinOut)} of the time.`;
+  } else if (barred) summary = words.titleGame ? `${team} is barred from the postseason this season, so it can't play in the ${conferenceName(conference)} title game.` : `${team} is barred from the postseason this season, so it can't win the ${conferenceName(conference)}.`;
+  else if (status === "clinched") summary = `${team} ${words.isIn} whatever happens.`;
+  else if (status === "eliminated") summary = `${team} can't ${words.make}: no combination of remaining results ${words.titleGame ? "gets it there" : "puts it first"}.`;
+  else if (ifWinOut !== null) summary = `Win out and ${team} ${words.makes} ${formatOdds(ifWinOut)} of the time.`;
   else if (keyGames.length > 0) summary = rootLine(keyGames[0]);
-  else summary = `${team} has a ${formatOdds(titleGame)} chance of making the ${conferenceName(conference)} title game.`;
+  else summary = `${team} has a ${formatOdds(titleGame)} chance of ${words.making}.`;
 
   if (status === "alive") {
-    steps.push(`Right now ${team} makes the ${conferenceName(conference)} title game ${formatOdds(titleGame)} of the time.`);
+    steps.push(`Right now ${team} ${words.makes} ${formatOdds(titleGame)} of the time.`);
     if (ifWinOut !== null) steps.push(`If ${team} wins out: ${formatOdds(ifWinOut)}.`);
     for (const k of keyGames) steps.push(rootLine(k));
   }

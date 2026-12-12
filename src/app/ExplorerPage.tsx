@@ -12,7 +12,7 @@ export function ExplorerPage({ teamId, intro }: { teamId: number; intro?: string
   const teams = info(conference);
   const openGames = season.games.filter((g) => !g.completed).map(({ id, homeId, awayId, start }) => ({ id, homeId, awayId, start }));
   const abbreviations = Object.fromEntries(season.teams.flatMap((t) => (t.abbreviation ? [[t.id, t.abbreviation]] : [])));
-  const common = { teamId, conference, teams, names, abbreviations, ranks: liveRanks(season), asOf, through, openGames };
+  const common = { teamId, conference, year: season.year, teams, names, abbreviations, ranks: liveRanks(season), asOf, through, openGames };
 
   if (conference === INDEPENDENTS) {
     const base = baseExploreIndependent(teamId);

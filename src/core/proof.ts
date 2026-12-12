@@ -10,7 +10,7 @@
 // reports "open" (never a false clinch or elimination).
 import type { Game, Season } from "./season";
 import { mulberry32 } from "./sim";
-import { championshipFromData, conferenceData, race, type ConferenceData } from "./tiebreak";
+import { championshipFromData, conferenceData, race, reachesGoal, type ConferenceData } from "./tiebreak";
 
 export type ProvenStatus = "clinched" | "eliminated" | "open";
 
@@ -127,8 +127,7 @@ function someDraw(data: ConferenceData, teamId: number, winnerOf: (g: Game) => n
       choice[j] ??= 0;
       return (choice[j] + 0.5) / count;
     };
-    const [a, b] = championshipFromData(data, winnerOf, { draw, rank, allGames: false });
-    if ((a === teamId || b === teamId) !== out) return true;
+    if (reachesGoal(data, championshipFromData(data, winnerOf, { draw, rank, allGames: false }), teamId) !== out) return true;
     // Next draw outcome: like an odometer over this run's draws, later ones starting over.
     choice.length = counts.length;
     let i = counts.length - 1;
@@ -179,8 +178,7 @@ function surelyOut(data: ConferenceData, teamId: number, winnerOf: (g: Game) => 
 
 /** Is the team in under the first draw order (each pick among tied teams goes to the first of them)? */
 function firstDraw(data: ConferenceData, teamId: number, winnerOf: (g: Game) => number, luck: boolean): boolean {
-  const [a, b] = championshipFromData(data, winnerOf, { draw: () => 0, rank: (id) => (id === teamId ? (luck ? Infinity : -Infinity) : 0), allGames: false });
-  return a === teamId || b === teamId;
+  return reachesGoal(data, championshipFromData(data, winnerOf, { draw: () => 0, rank: (id) => (id === teamId ? (luck ? Infinity : -Infinity) : 0), allGames: false }), teamId);
 }
 
 /** Is the team in whatever way the draws go, given every game's winner? `luck` as for someDraw. */

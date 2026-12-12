@@ -413,7 +413,7 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
           <div className="hidden items-center gap-5 border-t border-board-line bg-board-deep px-6 py-1.5 md:flex">
             <span className="cond flex items-center gap-1.5 text-lg font-extrabold text-white"><span className="text-lamp">{PIN_ICON}</span><TeamLogo id={focus} /> {name(focus)}</span>
             <PinOdds label="Playoff" before={before.playoffText} after={now.playoffText} up={(now.playoff ?? 0) > (before.playoff ?? 0)} />
-            {now.titleGame !== null && <PinOdds label="Title game" before={before.titleGameText} after={now.titleGameText} up={(now.titleGame ?? 0) > (before.titleGame ?? 0)} />}
+            {now.titleGame !== null && <PinOdds label={now.raceLabel} before={before.titleGameText} after={now.titleGameText} up={(now.titleGame ?? 0) > (before.titleGame ?? 0)} />}
             <span className="flex-1" />
             <Link href={teamPage} className="inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-semibold text-board-text hover:text-white lg:min-h-0">{name(focus)}’s page <span className="text-lamp">→</span></Link>
             <button type="button" onClick={unpin} aria-label={`Unpin ${name(focus)}`} className="flex h-11 w-11 items-center justify-center rounded-[3px] text-board-muted lg:h-[30px] lg:w-[30px] hover:bg-white/[0.07] hover:text-white">
@@ -486,12 +486,12 @@ function Dock({ team, name, abbr, before, now, teamPage, onUnpin }: { team: numb
         <TeamLogo id={team} size="24px" />
         <span className="cond text-lg font-extrabold">{abbr}</span>
         <DockNum label="Playoff" value={now.playoffText} delta={dp} />
-        {now.titleGame !== null && <DockNum label="Title game" value={now.titleGameText} delta={dt} />}
+        {now.titleGame !== null && <DockNum label={now.raceLabel} value={now.titleGameText} delta={dt} />}
         <svg viewBox="0 0 16 16" aria-hidden className={`ml-auto h-[18px] w-[18px] text-board-muted transition-transform ${open ? "" : "rotate-180"}`}><path d="M4 10l4-4 4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
         <div className="border-t border-board-line px-3 pb-3 motion-safe:animate-rise">
-          <p className="my-2.5 text-[13px] text-board-text">{name} before your picks: playoff {before.playoffText}{before.titleGame !== null && `, title game ${before.titleGameText}`}.</p>
+          <p className="my-2.5 text-[13px] text-board-text">{name} before your picks: playoff {before.playoffText}{before.titleGame !== null && `, ${before.raceLabel === "Title game" ? "title game" : before.raceLabel} ${before.titleGameText}`}.</p>
           <div className="flex gap-2">
             <Link href={teamPage} className="cond flex h-11 flex-1 items-center justify-center rounded-[3px] border border-board-line text-base font-bold tracking-[0.04em]">{name}’s page <span className="ml-1.5 text-lamp">→</span></Link>
             <button type="button" onClick={onUnpin} className="cond h-11 flex-1 rounded-[3px] border border-board-line text-base font-bold tracking-[0.04em]">Unpin</button>
@@ -891,7 +891,7 @@ function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle
         {chips.map((c) => <Chip key={c} on={!pinned && conf === c} onClick={() => { setConf(c); setMine(false); }}>{c}</Chip>)}
       </div>
       {scope === "all" && !pinned && <p className="mt-2 flex items-center gap-2 text-[13px] text-ink-muted"><span className="h-3.5 w-[18px] shrink-0 rounded-[3px] border-2 border-lamp" />Amber outline: a big game, one that moves the field most before your picks</p>}
-      {pinned && <p className="mt-2 text-[13px] text-ink-muted">{name(focus!)}&rsquo;s games left, and its conference title game.</p>}
+      {pinned && <p className="mt-2 text-[13px] text-ink-muted">{name(focus!)}&rsquo;s games left{finals.length > 0 ? ", and its conference title game" : ""}.</p>}
       {shown.length === 0 && finals.length === 0 && <p className="mt-3 text-sm text-ink-muted">{scope === "big" && bigCount === 0 ? "No open game moves the field much." : "No games left for this filter."}</p>}
       <div key={`${scope}|${conf}|${pinned}`} className="motion-safe:animate-rise">
       {[...weeks].map(([week, w]) => (
@@ -986,7 +986,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
   return (
     <>
       <PaneHeading id="races-h">Conference races</PaneHeading>
-      <p className="-mt-1 mb-3 text-[13px] text-ink-muted">Title-game odds. Tap for standings.</p>
+      <p className="-mt-1 mb-3 text-[13px] text-ink-muted">{conferences.every((c) => c.titleGame) ? "Title-game odds" : conferences.some((c) => c.titleGame) ? "Title-game odds, or odds to win the league where there\u2019s no title game" : "Odds to win the league"}. Tap for standings.</p>
       <div className="flex flex-col gap-2">
         {conferences.map((c) => {
           const isOpen = open.has(c.conference);
@@ -1015,7 +1015,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
                 <div className="border-t border-board-line px-3 pb-2.5 pt-1.5 text-sm motion-safe:animate-rise">
                   {c.matchup && <p className="mb-1.5 text-[13px] text-board-muted">{c.matchup.text}</p>}
                   <table className="w-full border-collapse">
-                    <thead><tr className="text-left text-[11px] text-board-muted"><th className="font-semibold">Team</th><th className="text-right font-semibold">Title game</th><th className="text-right font-semibold">Wins it</th></tr></thead>
+                    <thead><tr className="text-left text-[11px] text-board-muted"><th className="font-semibold">Team</th>{c.titleGame ? <><th className="text-right font-semibold">Title game</th><th className="text-right font-semibold">Wins it</th></> : <th className="text-right font-semibold">Wins it</th>}</tr></thead>
                     <tbody>
                       {c.standings.map((s) => {
                         const t = odds.get(s.teamId);
@@ -1025,7 +1025,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
                               {paged.has(s.teamId) ? <Link href={`/team/${s.teamId}`} className="font-semibold text-white hover:underline">{name(s.teamId)}</Link> : <span className="font-semibold text-white">{name(s.teamId)}</span>}
                               <i className="block text-xs not-italic text-board-muted">{s.text}</i>
                             </td>
-                            <td className="text-right">{t ? t.titleGameText : "—"}</td>
+                            {c.titleGame && <td className="text-right">{t ? t.titleGameText : "—"}</td>}
                             <td className="text-right">{t ? t.championText : "—"}</td>
                           </tr>
                         );

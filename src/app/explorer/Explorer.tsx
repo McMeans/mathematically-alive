@@ -3,7 +3,7 @@ import { Colophon } from "@/app/Colophon";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  conferenceName, conferenceShort, decodeLocks, encodeLocks, formatChampion, formatPlayoff, formatRecord, formatTitleOdds, oddsLabels, playoffDetail, titleGameOutLine,
+  conferenceName, conferenceShort, raceWords, decodeLocks, encodeLocks, formatChampion, formatPlayoff, formatRecord, formatTitleOdds, oddsLabels, playoffDetail, titleGameOutLine,
   type BoardHelpGame, type HelpGroup, type IndependentGame, type IndependentOutlook, type Locks, type PathTree, type PlayoffSignal, type TeamBoard, type TeamOutlook, type TeamPath,
 } from "@/core";
 import type { SimRequest, SimResponse } from "@/app/sim.worker";
@@ -43,6 +43,8 @@ export type OpenGame = { id: number; homeId: number; awayId: number; start: stri
 type Common = {
   teamId: number;
   conference: string;
+  /** The season, for how its races are worded (`raceWords`: no power-conference title games from 2027). */
+  year: number;
   teams: TeamInfo[];
   conferences: ConferenceList[];
   names: Record<number, string>;
@@ -272,6 +274,7 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
   const me = outlook.find((o) => o.teamId === teamId)!;
   const team = teams.find((t) => t.id === teamId)!;
   const labels = oddsLabels(conference);
+  const words = raceWords(conference, common.year);
   const likeliest = tree.likeliest;
   const wayOn = wayPicks !== null && wayPicks.every((p) => locks[p.gameId] === p.winner);
   const titlePick = titles[conference] ?? null;
@@ -309,9 +312,8 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       pickTitle(id.slice(1), undefined);
     } else onPick(Number(id.slice(1)), undefined);
   }
-  const short = conferenceShort(conference);
-  const outLine = titleGameOutLine(conference, me);
-  const numLabels = { titleGame: "Title game", playoff: labels.playoff, projected: labels.projected, projectedNote: labels.projectedNote };
+  const outLine = titleGameOutLine(conference, me, common.year);
+  const numLabels = { titleGame: words.short, playoff: labels.playoff, projected: labels.projected, projectedNote: labels.projectedNote };
   return (
     <Frame
       {...common}
@@ -327,15 +329,16 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       failed={failed}
       scores={[
         { value: formatPlayoff(me.playoff, me.cfp, me.status, me.autoBid, me.postseasonBan), label: `${labels.playoff}*`, lead: true, detail: playoffDetail(me) },
-        { value: formatTitleOdds(me.titleGame, me.status), label: `${short} title game`, short: "Title game" },
-        { value: formatChampion(me), label: labels.champion },
+        { value: formatTitleOdds(me.titleGame, me.status), label: words.label, short: words.short },
+        // With no title game, winning the race is winning the conference: one number, not two.
+        ...(words.titleGame ? [{ value: formatChampion(me), label: labels.champion }] : []),
       ]}
       main={
         <>
           {intro && <p className="mb-4 text-[15px] text-ink-soft">{intro}</p>}
-          {board && board.records.length > 0 && <WhatItTakes board={board} />}
+          {board && board.records.length > 0 && <WhatItTakes board={board} raceLabel={words.short} />}
           <section aria-labelledby="weeks">
-            <Heading id="weeks" sub={`${team.name}’s playoff and ${conferenceName(conference)} title-game odds after each of its own results. Tap one to lock it.`}>Week by week</Heading>
+            <Heading id="weeks" sub={`${team.name}’s playoff and ${words.odds} after each of its own results. Tap one to lock it.`}>Week by week</Heading>
             {note && <p role="status" className="mb-2 text-sm font-semibold text-lamp-ink">{note}</p>}
             {outLine && <p className="mb-2 text-[13px] text-ink-muted">{outLine}</p>}
             <WeekByWeek weeks={tree.weeks} outlook={me} board={board} teamId={teamId} team={team.name} names={names} locks={locks} onPick={onPick}
@@ -349,7 +352,7 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       rail={
         <>
           {board?.race && <PlayoffRaceCard race={board.race} lab={labHref(locks, teamId, titles)} />}
-          <ConferenceRace outlook={outlook} names={names} teamId={teamId} label={`${conferenceName(conference)} race`} sub="Title-game odds" />
+          <ConferenceRace outlook={outlook} names={names} teamId={teamId} label={`${conferenceName(conference)} race`} sub={words.oddsHeading} />
           <YourPicks picks={picks} names={names} onRemove={remove} />
           <p className="text-xs text-ink-muted">* Playoff odds are our own estimate, not the committee. Odds from {ITERATIONS.toLocaleString("en-US")} simulated seasons; “In” and “Out” are proven. {dataNote(through)}</p>
           <Colophon />
@@ -420,7 +423,7 @@ const LONG_NAME = 18;
 /** In the name line, which shares its row with Undo, Reset and Share, names past this many letters step down to 15px. */
 const STRIP_NAME = 12;
 
-function Frame({ teamId, conference, teams, conferences, names, abbreviations, ranks, through, asOf, record, picks, lab, onReset, onUndo, canUndo, busy, failed, status, scores, main, rail }: Common & {
+function Frame({ teamId, conference, year, teams, conferences, names, abbreviations, ranks, through, asOf, record, picks, lab, onReset, onUndo, canUndo, busy, failed, status, scores, main, rail }: Common & {
   /** The team's record, shown in the team picker under the name: "6-3 (5-2 ACC)". */
   record: string;
   /** How many picks are on the page. */
@@ -484,7 +487,7 @@ function Frame({ teamId, conference, teams, conferences, names, abbreviations, r
   const chevron = (cls: string) => <svg aria-hidden viewBox="0 0 12 12" className={`transition-transform ${cls} ${sheet ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>;
   const pickerLabel = `${team.name}: change team`;
   const list = (
-    <TeamList conferences={conferences} names={names} abbreviations={abbreviations} selectedId={going ?? teamId} onSelect={(id) => { if (id !== teamId) setGoing(id); setSheet(false); }} />
+    <TeamList conferences={conferences} year={year} names={names} abbreviations={abbreviations} selectedId={going ?? teamId} onSelect={(id) => { if (id !== teamId) setGoing(id); setSheet(false); }} />
   );
   const closeSheet = () => { setSheet(false); focusPicker(); };
   const panel = "scroll-thin absolute z-30 mt-2 max-h-[min(70dvh,34rem)] w-[min(24rem,calc(100vw-1.75rem))] origin-top animate-pop overflow-y-auto rounded-md border border-board-line bg-board-deep shadow-[0_12px_32px_rgba(10,36,26,0.4),0_2px_6px_rgba(10,36,26,0.3)]";

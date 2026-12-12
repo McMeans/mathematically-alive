@@ -7,6 +7,7 @@ import { hasTiebreakRules } from "./rules";
 import { simulateSeason, type SimResult } from "./sim";
 import { titleResult } from "./paths";
 import { provenStatus } from "./proof";
+import { reachesGoal } from "./tiebreak";
 import { teamRecord } from "./season";
 import type { Game, Season, TeamRecord } from "./season";
 
@@ -187,7 +188,8 @@ export function seasonOutlook(season: Season, opts: OutlookOptions, shared?: Sim
     const winnerOf = (g: Game): number => winnerAt(gameIndex.get(g.id)!);
     const [a, b, champ] = playTitleGame(race, seed, iteration, winnerOf, teams.rank, teams.shift);
     titleGame.set(a, titleGame.get(a)! + 1);
-    titleGame.set(b, titleGame.get(b)! + 1);
+    // With no title game, first place is the goal: only the champion reaches it.
+    if (race.played) titleGame.set(b, titleGame.get(b)! + 1);
     champion.set(champ, champion.get(champ)! + 1);
 
     if (!based) {
@@ -201,7 +203,7 @@ export function seasonOutlook(season: Season, opts: OutlookOptions, shared?: Sim
     // Each of the focus team's games the other way, the rest of the season unchanged: what a pick of that
     // result would show, since a lock changes only its own game's draw.
     if (own.length > 0) {
-      const inTitle = a === focus || b === focus ? 1 : 0;
+      const inTitle = reachesGoal(race.data, [a, b], focus!) ? 1 : 0;
       const makes = focusMakes(champ, champ === a ? b : a) ? 1 : 0;
       for (const o of own) {
         const g = season.games[o.i];
@@ -216,7 +218,7 @@ export function seasonOutlook(season: Season, opts: OutlookOptions, shared?: Sim
         const side = won === focus ? 0 : 1;
         o.title[side] += inTitle;
         o.playoff[side] += makes;
-        o.title[1 - side] += a2 === focus || b2 === focus ? 1 : 0;
+        o.title[1 - side] += reachesGoal(race.data, [a2, b2], focus!) ? 1 : 0;
         o.playoff[1 - side] += focusMakes(champ2, champ2 === a2 ? b2 : a2) ? 1 : 0;
         if (wi >= 0) { w[wi]++; l[wi]--; }
         if (oi >= 0) { l[oi]++; w[oi]--; }
