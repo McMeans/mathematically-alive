@@ -2,7 +2,7 @@
 // which results elsewhere move one team's playoff odds. All wording lives here so black-box tests can check it.
 import type { NationalResult } from "./national";
 import { PROJECTED_NOTE, formatFine, formatOdds } from "./paths";
-import { bracketGames, playoffField, playoffFormat } from "./playoff";
+import { bracketGames, bracketRoundNames, byeCount, type BracketRound, playoffField, playoffFormat, type FieldSize } from "./playoff";
 import { isGroupOfSix } from "./projected";
 import type { Season } from "./season";
 import { HOME_FIELD } from "./odds";
@@ -37,7 +37,7 @@ export type BracketSide = { teamId: number; seed: number } | { winnerOf: number 
 
 export type BracketGame = {
   index: number;
-  round: "First round" | "Quarterfinal" | "Semifinal" | "Final";
+  round: BracketRound;
   a: BracketSide;
   b: BracketSide;
   /** "At the higher seed" or "Neutral site". */
@@ -62,7 +62,7 @@ export type GroupOfSixRace = {
 };
 
 export type NationalView = {
-  teams: 4 | 12;
+  teams: FieldSize;
   /** Whether the field is the one the committee announced (`NationalResult.announced`), not a projection. */
   announced: boolean;
   /** "Projected playoff field", or "Playoff field" once announced. */
@@ -108,13 +108,10 @@ export function nationalView(national: NationalResult, opts: {
   ranking?: RankingSeeds;
 } = {}): NationalView | null {
   if (!national.playoff) return null;
-  const T = national.teams.find((t) => t.playoff)!.playoff!.seeds.length as 4 | 12;
+  const T = national.teams.find((t) => t.playoff)!.playoff!.seeds.length as FieldSize;
   const games = bracketGames(T);
-  const roundOf = (g: number): BracketGame["round"] => {
-    if (g === games.length - 1) return "Final";
-    if (T === 4) return "Semifinal";
-    return g < 4 ? "First round" : g < 8 ? "Quarterfinal" : "Semifinal";
-  };
+  const names = bracketRoundNames(T);
+  const roundOf = (g: number): BracketGame["round"] => names[g];
   const iterations = national.iterations.toLocaleString("en-US");
   if (national.announced) return announcedView(national, opts.season, T, games, roundOf, iterations);
 
@@ -155,7 +152,7 @@ const BUBBLE_NOTE = "Next in line for an at-large spot.";
 
 /** The field the format picks from a ranking, its bracket, and the next teams in the ranking as the bubble. */
 function rankedView(
-  national: NationalResult, season: Season, ranking: RankingSeeds, T: 4 | 12,
+  national: NationalResult, season: Season, ranking: RankingSeeds, T: FieldSize,
   games: ReturnType<typeof bracketGames>, roundOf: (g: number) => BracketGame["round"], iterations: string, bubbleSize: number,
 ): NationalView {
   const seeds = playoffField(season, ranking.order, ranking.champions);
@@ -196,7 +193,7 @@ function rankedView(
 
 /** The announced field and its bracket, each game's result once played and each team's run so far. */
 function announcedView(
-  national: NationalResult, season: Season | undefined, T: 4 | 12, games: ReturnType<typeof bracketGames>,
+  national: NationalResult, season: Season | undefined, T: FieldSize, games: ReturnType<typeof bracketGames>,
   roundOf: (g: number) => BracketGame["round"], iterations: string,
 ): NationalView {
   const seeds = national.announced!.seeds;
@@ -206,7 +203,7 @@ function announcedView(
     const run = p?.run ?? null;
     const odds = `national title ${formatFine(p?.champion ?? 0)}`;
     const tail = run?.text.includes(": ") ? run.text.slice(run.text.indexOf(": ") + 2) : "";
-    const bye = T === 12 && k < 4;
+    const bye = k < byeCount(T);
     // Before its first game, a bye team's run says so: "First-round bye · national title 23%".
     const said = tail !== "" ? tail[0].toUpperCase() + tail.slice(1) : run?.state === "in" && bye ? "First-round bye" : "";
     const text = run?.state === "in" ? (said ? `${said} · ${odds}` : odds[0].toUpperCase() + odds.slice(1)) : said;

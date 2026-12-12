@@ -96,7 +96,8 @@ export function independentOutlook(season: Season, opts: IndependentOptions, sha
     iterations, seed, locks: opts.locks, teamId: opts.teamId, reuse: opts.reuse, conferences: nationalConferences(season, null, opts.reuse),
   }, sim);
   const odds = new Map(national.teams.map((t) => [t.teamId, t.playoff!]));
-  const autoBid = findFormat(season.year)?.autoBids === "power4G6";
+  const format = findFormat(season.year);
+  const ndTop = format?.autoBids === "power4G6" ? format.notreDameTop : null;
   return {
     iterations: sim.iterations,
     national,
@@ -108,7 +109,7 @@ export function independentOutlook(season: Season, opts: IndependentOptions, sha
       cfp: odds.get(t.id)!,
       route: t.postseasonBan ? BARRED
         : odds.get(t.id)!.run ? odds.get(t.id)!.run!.text
-        : autoBid && t.name === "Notre Dame" ? "No conference to win: gets in with a top-12 finish in the final ranking (an automatic bid), else at large"
+        : ndTop !== null && t.name === "Notre Dame" ? `No conference to win: gets in with a top-${ndTop} finish in the final ranking (an automatic bid), else at large`
         : "No conference to win: gets in at large",
       postseasonBan: t.postseasonBan === true,
       games: t.id !== opts.teamId ? [] : national.games.map((x) => ({ gameId: x.gameId, playoffIfWin: x.fieldIfWin, playoffIfLose: x.fieldIfLose })),

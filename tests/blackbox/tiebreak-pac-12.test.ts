@@ -38,9 +38,10 @@ const record = (s: Season & { id: (n: string) => number }, n: string) => {
 };
 
 describe("Pac-12 tiebreakers", () => {
-  it("has rules for 2026 and goes by Pac 12 on the site", () => {
+  it("has rules for 2026, carried into 2027 until it publishes new ones, and goes by Pac 12 on the site", () => {
     expect(hasTiebreakRules(PAC, 2026)).toBe(true);
-    expect(hasTiebreakRules(PAC, 2027)).toBe(false);
+    expect(hasTiebreakRules(PAC, 2027)).toBe(true);
+    expect(hasTiebreakRules(PAC, 2028)).toBe(false);
     expect(conferenceName(PAC)).toBe("Pac 12");
   });
 

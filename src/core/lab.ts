@@ -5,9 +5,9 @@ import { liveRanking, type LiveRanked } from "./live";
 import { projectedField } from "./projected";
 import { simulateNational, titleRace, type NationalResult } from "./national";
 import { COMMITTEE_WEIGHTS as W } from "./committee-weights";
-import { powerConferences } from "./committee";
+import { playsTitleGame, powerConferences } from "./committee";
 import { conferenceName, conferenceShort, formatFine, formatOdds, formatSideOdds, shownChange } from "./paths";
-import { announcedField, bracketGames, findFormat } from "./playoff";
+import { announcedField, bracketGames, bracketRoundNames, findFormat, type BracketRound, type FieldSize } from "./playoff";
 import { INDEPENDENTS, teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, mix, mulberry32, neutralOdds } from "./sim";
 import { provenStatus, type ProvenStatus } from "./proof";
@@ -217,7 +217,7 @@ export function seasonLab(season: Season, opts: LabOptions): SeasonLab {
   const locks: LabLocks = {
     // A pick on a game already final is ignored by the simulation, so it counts nowhere.
     games: Object.fromEntries(Object.entries(given.games).filter(([id]) => unplayed.has(Number(id)))),
-    titles: Object.fromEntries(Object.entries(given.titles).filter(([c]) => opts.conferences.includes(c) && !titleFinal(season, c))),
+    titles: Object.fromEntries(Object.entries(given.titles).filter(([c]) => opts.conferences.includes(c) && hasTitleGame(season, c) && !titleFinal(season, c))),
     bracket: Object.fromEntries(Object.entries(given.bracket).filter(([k]) => !finals.has(Number(k)))),
   };
   const names = new Map(season.teams.map((t) => [t.id, t.name]));
@@ -441,7 +441,7 @@ export type LabCardSlot = { seed: number; teamId: number; name: string; abbr: st
 /** One game of the visitor's bracket on the share card: its two teams as far as the picks say, and the pick. */
 export type LabCardGame = {
   index: number;
-  round: "First round" | "Quarterfinal" | "Semifinal" | "Final";
+  round: BracketRound;
   /** Null while the game feeding that side isn't picked. */
   a: LabCardSlot | null;
   b: LabCardSlot | null;
@@ -507,15 +507,16 @@ export function labCard(season: Season, lab: SeasonLab, bracket?: LabBracketPick
 /** A filled-in bracket as the share card draws it. `b` is already checked (`decodeLabBracket`) or from the Lab itself. */
 function bracketCard(season: Season, b: LabBracketPicks): NonNullable<LabCard["bracket"]> {
   const team = new Map(season.teams.map((t) => [t.id, t]));
-  const games = bracketGames(b.seeds.length as 4 | 12);
+  const games = bracketGames(b.seeds.length as FieldSize);
   const slot = (id: number): LabCardSlot => {
     const t = team.get(id);
     return { seed: b.seeds.indexOf(id) + 1, teamId: id, name: t?.name ?? `Team ${id}`, abbr: t?.abbreviation ?? t?.name ?? `Team ${id}` };
   };
   const side = (x: number) => (x >= 0 ? slot(b.seeds[x]) : b.picks[~x] !== undefined ? slot(b.picks[~x]) : null);
   const last = games.length - 1;
+  const rounds = bracketRoundNames(b.seeds.length as FieldSize);
   const out: LabCardGame[] = games.map(([x, y], index) => ({
-    index, round: index === last ? "Final" : b.seeds.length === 4 ? "Semifinal" : index < 4 ? "First round" : index < 8 ? "Quarterfinal" : "Semifinal",
+    index, round: rounds[index],
     a: side(x), b: side(y), winner: b.picks[index] ?? null, feeders: [x, y].filter((v) => v < 0).map((v) => ~v),
   }));
   const n = Object.keys(b.picks).length;
@@ -809,7 +810,7 @@ export function fillLabLocks(season: Season, locks: Partial<LabLocks>, how: LabF
   const winnerOf = (g: Game): number => games[g.id] ?? (g.homePoints! > g.awayPoints! ? g.homeId : g.awayId);
   const odds = neutralOdds(season);
   conferences.forEach((c, k) => {
-    if (titleFinal(season, c)) return;
+    if (!hasTitleGame(season, c) || titleFinal(season, c)) return;
     const m = standingsWithPicks(season, c, (g) => games[g.id] !== undefined, winnerOf, names).matchup;
     if (!m) return;
     // A title pick stands while its team still plays in the title game; one the filled games put out is picked again.
@@ -882,9 +883,9 @@ export function encodeLabLocks(season: Season, locks: Partial<LabLocks>): string
   return toBase64Url(out);
 }
 
-/** Whether a title pick still fits: its team is in the conference, which has a title game not yet played. */
+/** Whether a title pick still fits: its team is in the conference, which plays a title game this season not yet played. */
 function titleFit(season: Season, conference: string | undefined, team: number): "keep" | "settled" | "drop" {
-  if (conference === undefined || season.teams.find((x) => x.id === team)?.conference !== conference) return "drop";
+  if (conference === undefined || season.teams.find((x) => x.id === team)?.conference !== conference || !hasTitleGame(season, conference)) return "drop";
   try { return titleFinal(season, conference) ? "settled" : "keep"; } catch { return "drop"; } // no title-game rules
 }
 
@@ -973,6 +974,8 @@ export function decodeLabLocks(season: Season, text: string): DecodedLabLocks {
 
 /** Whether the conference's title game is final in the data. Throws for a conference with no title-game rules. */
 const titleFinal = (season: Season, conference: string): boolean => titleRace(season, conference).game?.completed === true;
+/** The conference plays a title game this season (the power conferences don't from 2027), so it can be picked. */
+const hasTitleGame = (season: Season, conference: string): boolean => playsTitleGame(conference, season.year);
 
 /** Bracket game indexes already final: the announced field's games, walked as the real results fill the bracket. */
 function finalBracketGames(season: Season): Set<number> {

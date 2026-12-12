@@ -64,7 +64,7 @@ export type TiebreakRules = {
 
 const ACC: TiebreakRules = {
   conference: "ACC",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "ACC football championship game tiebreaker policy, July 2026 (theacc.com)",
   steps: [headToHead({ record: "opponents", lostToAll: true }), ranking({ restart: false }), draw()],
   spots: "one",
@@ -75,7 +75,7 @@ const ACC: TiebreakRules = {
 
 const BIG_12: TiebreakRules = {
   conference: "Big 12",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "Big 12 Football Tiebreaking Procedures, 2024 season (the latest published): https://s3.amazonaws.com/big12sports.com/documents/2025/11/4/Big_12_Football_2024_Tiebreaker_Policy.pdf",
   steps: [
     headToHead({ record: "games", lostToAll: false }),
@@ -94,7 +94,7 @@ const BIG_12: TiebreakRules = {
 
 const SEC: TiebreakRules = {
   conference: "SEC",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "SEC Football Tiebreakers Final 10.29.24: https://storage.googleapis.com/secsports-prod/upload/2024/10/29/f6fc7cd9-3031-4357-8754-80bfa4b9c4c0.pdf",
   steps: [
     headToHead({ record: "games", lostToAll: true }),
@@ -120,7 +120,7 @@ const SEC: TiebreakRules = {
 // head-to-head (shown for two teams left; cfb.app's paraphrase has three or more go on to the next step).
 const BIG_TEN: TiebreakRules = {
   conference: "Big Ten",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "Step order from Big Ten Announces New Football Tiebreaking Procedures, Aug. 26, 2024 (the latest published): https://bigten.org/fb/article/blt6104802d94ebe1ab/; details from secondary sources (see SPEC.md)",
   steps: [
     headToHead({ record: "games", lostToAll: false }),
@@ -146,7 +146,7 @@ const BIG_TEN: TiebreakRules = {
 // lifting the two-season wait announced when it joined.
 const MAC: TiebreakRules = {
   conference: "Mid-American",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "MAC Football Championship Tiebreaker (getsomemaction.com, 2025-26): https://getsomemaction.com/sports/2025/11/12/FB_1112255434.aspx",
   steps: [
     headToHead({ record: "games", lostToAll: false }),
@@ -172,7 +172,7 @@ const MAC: TiebreakRules = {
 // their second FBS season, are eligible in 2026.
 const CUSA: TiebreakRules = {
   conference: "Conference USA",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "CUSA Football Championship Game Tiebreaker Policy (conferenceusa.com, Sept. 2024, the latest published): https://s3.amazonaws.com/sidearm.sites/conferenceusa.com/documents/2024/9/19/CUSA_FB_Championship_Game_Tiebreaker_Policy.pdf",
   steps: [
     headToHead({ record: "games", lostToAll: false }),
@@ -199,7 +199,7 @@ const CUSA: TiebreakRules = {
 // moving up to FBS eligible at once from 2026 (D-I Cabinet, June 24, 2026), so North Dakota State is eligible.
 const MOUNTAIN_WEST: TiebreakRules = {
   conference: "Mountain West",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "Mountain West Football Championship Tiebreaking Procedures, Aug. 1, 2023 (the latest published): https://storage.googleapis.com/themw-com/2023/09/ec9093ac-2023-mw-football-championship-tiebreakers-final.pdf",
   steps: [
     headToHead({ record: "games", lostToAll: false }),
@@ -228,7 +228,7 @@ const MOUNTAIN_WEST: TiebreakRules = {
 // column); "exempt games", left out of overall win pct, are counted.
 const AMERICAN: TiebreakRules = {
   conference: "American Athletic",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "American Conference Football Tiebreakers, 2025 (25_FB_Tiebreakers.pdf, Section 10: Conference Champion Determination; the latest published), linked from https://theamerican.org/news/2025/11/23/FOOTBALL_Tiebreaker.aspx",
   steps: [
     headToHead({ record: "games", lostToAll: false }),
@@ -257,7 +257,7 @@ const AMERICAN: TiebreakRules = {
 // Not modelled: the host (the title game is at the higher seed's home).
 const PAC_12: TiebreakRules = {
   conference: "Pac-12",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "Pac-12 Football Championship Game Tiebreakers, in Pac-12 announces commercial and operational updates ahead of its 2026 football season kickoff, Sept. 3, 2026: https://pac-12.com/news/2026/9/3/pac-12-announces-commercial-and-operational-updates-ahead-of-its-2026-football-season-kickoff.aspx",
   steps: [
     headToHead({ record: "games", lostToAll: false, beatAll: false }),
@@ -304,7 +304,7 @@ const SUN_BELT_STEPS = [
 ];
 const SUN_BELT: TiebreakRules = {
   conference: "Sun Belt",
-  seasons: [2026],
+  seasons: [2026, 2027],
   source: "Sun Belt Football Tie-Breaking Procedures (sunbeltsports.org, with Louisiana Tech in the West, the 2026 alignment): https://sunbeltsports.org/sports/2018/8/30/FB_Tie-Breakers.aspx",
   steps: SUN_BELT_STEPS,
   twoTeam: {
@@ -322,6 +322,10 @@ const SUN_BELT: TiebreakRules = {
   luckSteps: "the ranking tiebreak and overall win pct",
 };
 
+// 2027: the power conferences play no title games (the 24-team playoff; `playsTitleGame`). None has published how
+// it will name its champion, so their 2026 procedures are assumed to still order the top of the standings, and the
+// first place they give is the champion. The Group of Six conferences keep their title games; none has published
+// 2027 procedures either, so their 2026 ones are assumed to carry over.
 const RULES: readonly TiebreakRules[] = [ACC, BIG_12, SEC, BIG_TEN, MAC, CUSA, MOUNTAIN_WEST, AMERICAN, PAC_12, SUN_BELT];
 
 /** Is there a tiebreak config for the conference in that season? */
