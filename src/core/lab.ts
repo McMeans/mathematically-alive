@@ -657,10 +657,15 @@ function standingsWithPicks(
   const how = decided.steps.length === 0 ? "decided by record" : `decided by tiebreak: ${decided.steps.join(", then ")}`;
   const luck = `Comes down to the ${decided.steps.filter((s) => UNSETTLED.has(s)).join(" and ")} tiebreak, which picks can't settle. The odds below are simulated.`;
   if (!data.titleGame) {
-    // First place alone: settled when the first team stays first whatever the draws and the ranking stand-in do.
-    const exact = inEveryDraw(data, decided.teams[0], winnerOf, false);
-    const text = exact ? `${names.get(decided.teams[0])} wins the ${conferenceName(conference)}, ${how}.` : luck;
-    return { standings, matchup: { teams: decided.teams, exact, steps: decided.steps, text } };
+    // First place alone: settled when the first team stays first whatever the draws and the ranking stand-in do. A
+    // team ahead of everyone on record won it by record, whatever steps then sorted out second place.
+    const first = rows.get(decided.teams[0])!;
+    const games = (r: typeof first) => r.wins + r.losses;
+    const clear = [...rows.values()].every((r) => r === first || first.wins * games(r) > r.wins * games(first));
+    const steps = clear ? [] : decided.steps;
+    const exact = clear || inEveryDraw(data, decided.teams[0], winnerOf, false);
+    const text = exact ? `${names.get(decided.teams[0])} wins the ${conferenceName(conference)}, ${clear ? "decided by record" : how}.` : luck;
+    return { standings, matchup: { teams: decided.teams, exact, steps, text } };
   }
   const exact = !decided.steps.some((s) => UNSETTLED.has(s));
   const vs = `${names.get(decided.teams[0])} vs. ${names.get(decided.teams[1])}`;

@@ -387,6 +387,26 @@ describe("wording a 2027 power race as winning the conference", () => {
     for (const t of mw.teams) expect(t.text).toBe(`Title game ${t.titleGameText} · champion ${t.championText}`);
   });
 
+  it("a team clear in first wins the SEC by record, whatever tiebreak sorted out second place", () => {
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const favorites = Object.fromEntries(Object.entries(fillLabLocks(season, {}, "favorites", POWER).games)
+      .filter(([gid]) => { const g = season.games.find((x) => x.id === Number(gid))!; return sec.has(g.homeId) && sec.has(g.awayId); }));
+    let secondTied = 0;
+    // Each SEC game picked for the favorite but one, flipped: some leave first clear and a tie for second.
+    for (const [gid, winner] of Object.entries(favorites)) {
+      const g = season.games.find((x) => x.id === Number(gid))!;
+      const games = { ...favorites, [gid]: winner === g.homeId ? g.awayId : g.homeId };
+      const c = seasonLab(season, { iterations: 20, seed: SEED, conferences: ["SEC"], locks: { games, titles: {}, bracket: {} } })
+        .conferences.find((x) => x.conference === "SEC")!;
+      const [a, b, third] = c.standings;
+      if (a.wins * (b.wins + b.losses) <= b.wins * (a.wins + a.losses)) continue;
+      if (b.wins === third.wins && b.losses === third.losses) secondTied++;
+      expect(c.matchup!.steps).toEqual([]);
+      expect(c.matchup!.text).toBe(`${season.teams.find((t) => t.id === a.teamId)!.name} wins the SEC, decided by record.`);
+    }
+    expect(secondTied).toBeGreaterThan(0);
+  });
+
   it("a pinned power team's race odds are labeled as winning its conference", () => {
     const lab = seasonLab(season, { iterations: N, seed: SEED, conferences: [...POWER, "Mountain West"] });
     expect(labTeamOdds(season, lab, georgia)!.raceLabel).toBe("Win SEC");
