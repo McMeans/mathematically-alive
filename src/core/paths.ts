@@ -10,6 +10,7 @@ import { INDEPENDENTS, type Game, type Season, type TeamRecord } from "./season"
 import { OVERALL, isClear } from "./signal";
 import { championshipFromData, conferenceData, reachesGoal } from "./tiebreak";
 import { playsTitleGame } from "./committee";
+import { playoffFormat } from "./playoff";
 
 export type PathOptions = {
   conference: string;
@@ -63,8 +64,8 @@ export function formatChance(p: number, status: PathStatus): string {
 }
 
 /** Title-game odds for display: In or Out when proven; otherwise never a flat 0% or 100% (under 0.1%, over 99%). */
-export function formatTitleOdds(p: number, status: PathStatus): string {
-  if (status === "clinched") return "In";
+export function formatTitleOdds(p: number, status: PathStatus, titleGame = true): string {
+  if (status === "clinched") return titleGame ? "In" : "Won";
   if (status === "eliminated") return "Out";
   return formatSideOdds(p, status);
 }
@@ -173,6 +174,47 @@ export function raceWords(conference: string, year: number): RaceWords {
   return {
     titleGame: false, label: `Win ${short}`, short: `Win ${short}`, odds: `${name} title odds`, oddsHeading: "Title odds",
     makes: `wins the ${name}`, make: `win the ${name}`, making: `winning the ${name}`, isIn: `wins the ${name}`,
+  };
+}
+
+/** The site's season-wide wording: what a team races for, how the races and the field work, for the home and About pages. */
+export type SeasonWords = {
+  /** What every team page answers, after "see what has to happen for it to": "reach its conference title game and the College Football Playoff". */
+  goal: string;
+  /** Why the home page's team is first, after "is up first, with": "the best title-game odds". */
+  best: string;
+  /** How the simulation settles each conference. */
+  races: string;
+  /** What In, Won and Out mean. */
+  settled: string;
+  /** The playoff field's rules. */
+  field: string;
+};
+
+/** The site's season-wide wording for `year`: power conferences play no title games from 2027 (`playsTitleGame`). */
+export function seasonWords(year: number): SeasonWords {
+  const format = playoffFormat(year);
+  const notreDame = format.notreDameTop === null ? "Notre Dame only at large" : `Notre Dame when it ranks in the top ${format.notreDameTop}`;
+  const atLarge = format.autoBids === "power4G6" ? `${format.teams - 5} at-large teams` : "at-large teams";
+  const byes = format.teams === 24 ? " The top eight seeds get byes." : "";
+  const field = format.autoBids === "power4G6"
+    ? `The field follows the ${year} format, ${format.teams} teams: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked Group of Six team, ${notreDame}, then ${atLarge} by ranking.${byes}`
+    : `The field follows the ${year} format, ${format.teams} teams.`;
+  const proven = "They are proven: we check every way the remaining games can go, with the conference\u2019s tiebreakers";
+  const never = "Until then you\u2019ll see \u201c>99%\u201d or \u201c<0.1%\u201d, never a flat 100% or 0%.";
+  if (playsTitleGame("SEC", year)) {
+    return {
+      goal: "reach its conference title game and the College Football Playoff", best: "the best title-game odds",
+      races: "Every conference\u2019s real tiebreakers then decide its title game, and the title game is played too. A team\u2019s odds are the share of those seasons where it gets there.",
+      settled: `\u201cIn\u201d and \u201cOut\u201d are never guessed from odds. ${proven}, and only say In when the team gets in whatever happens, or Out when it can\u2019t. ${never}`,
+      field,
+    };
+  }
+  return {
+    goal: "win its conference, or reach its title game where there is one, and make the College Football Playoff", best: "the best odds in its conference race",
+    races: "The ACC, Big Ten, Big 12 and SEC play no title games: each one\u2019s real tiebreakers order its final standings, and first place is champion. The other conferences\u2019 tiebreakers decide their title games, and those are played too. A team\u2019s odds are the share of those seasons where it gets there.",
+    settled: `\u201cWon\u201d, \u201cIn\u201d and \u201cOut\u201d are never guessed from odds. ${proven}, and only say Won when the team finishes first whatever happens, In when it reaches its title game whatever happens, or Out when it can\u2019t. ${never}`,
+    field,
   };
 }
 

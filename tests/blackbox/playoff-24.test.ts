@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { committeeRanking, decodeLabLocks, labChanges, labTeamOdds, raceWords, seasonOutlook, teamPath, titleGameOutLine, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
+import { committeeRanking, decodeLabLocks, formatTitleOdds, seasonWords, labChanges, labTeamOdds, raceWords, seasonOutlook, teamPath, titleGameOutLine, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
 
 // The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
 // byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
@@ -304,6 +304,38 @@ describe("wording a 2027 power race as winning the conference", () => {
     });
     // The Group of Six conferences keep their title games.
     expect(raceWords("Mountain West", 2027).titleGame).toBe(true);
+  });
+
+  it("a team that has clinched first place has won the conference: \"Won\", where a title-game team reads \"In\"", () => {
+    expect(formatTitleOdds(1, "clinched")).toBe("In");
+    expect(formatTitleOdds(1, "clinched", false)).toBe("Won");
+    expect(formatTitleOdds(0, "eliminated", false)).toBe("Out");
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const locks = Object.fromEntries(Object.entries(fillLabLocks(season, {}, "favorites", POWER).games)
+      .filter(([gid]) => { const g = season.games.find((x) => x.id === Number(gid))!; return sec.has(g.homeId) && sec.has(g.awayId); }));
+    const first = seasonOutlook(season, { conference: "SEC", iterations: 100, seed: SEED, locks }).teams.find((t) => t.status === "clinched")!.teamId;
+    const r = explore(season, { conference: "SEC", teamId: first, iterations: 100, seed: SEED, locks } as Parameters<typeof explore>[1]);
+    const shown = r.board!.records.map((x) => x.titleGameText);
+    expect(shown).toContain("Won");
+    expect(shown).not.toContain("In");
+    expect(r.board!.ways.find((w) => w.label === "Win the SEC")!.oddsText).toBe("Won");
+    const picked = r.tree.weeks.flatMap((w) => w.games).filter((g) => locks[g.gameId] !== undefined);
+    expect(picked.length).toBeGreaterThan(0);
+    for (const g of picked) expect([g.ifHome, g.ifAway]).toContain("Won");
+  });
+
+  it("the site's own wording follows the season: title games and a 12-team field in 2026, first place and 24 teams in 2027", () => {
+    const was = seasonWords(2026), now = seasonWords(2027);
+    expect(was.goal).toBe("reach its conference title game and the College Football Playoff");
+    expect(was.best).toBe("the best title-game odds");
+    expect(was.field).toBe("The field follows the 2026 format, 12 teams: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked Group of Six team, Notre Dame when it ranks in the top 12, then 7 at-large teams by ranking.");
+    expect(was.settled).not.toContain("Won");
+    expect(now.goal).toContain("win its conference");
+    expect(now.best).toBe("the best odds in its conference race");
+    expect(now.races).toContain("first place is champion");
+    expect(now.settled).toContain("only say Won when the team finishes first whatever happens");
+    expect(now.field).toBe("The field follows the 2027 format, 24 teams: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked Group of Six team, Notre Dame only at large, then 19 at-large teams by ranking. The top eight seeds get byes.");
+    expect(seasonWords(2025).field).toBe("The field follows the 2025 format, 12 teams.");
   });
 
   it("a power team's path is about winning the conference, never a title game", () => {

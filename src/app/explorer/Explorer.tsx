@@ -329,7 +329,7 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       failed={failed}
       scores={[
         { value: formatPlayoff(me.playoff, me.cfp, me.status, me.autoBid, me.postseasonBan), label: `${labels.playoff}*`, lead: true, detail: playoffDetail(me) },
-        { value: formatTitleOdds(me.titleGame, me.status), label: words.label, short: words.short },
+        { value: formatTitleOdds(me.titleGame, me.status, words.titleGame), label: words.label, short: words.short },
         // With no title game, winning the race is winning the conference: one number, not two.
         ...(words.titleGame ? [{ value: formatChampion(me), label: labels.champion }] : []),
       ]}
@@ -342,7 +342,7 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
             {note && <p role="status" className="mb-2 text-sm font-semibold text-lamp-ink">{note}</p>}
             {outLine && <p className="mb-2 text-[13px] text-ink-muted">{outLine}</p>}
             <WeekByWeek weeks={tree.weeks} outlook={me} board={board} teamId={teamId} team={team.name} names={names} locks={locks} onPick={onPick}
-              title={titlePick} onTitle={onTitle} labels={numLabels} settled={outLine !== null} />
+              title={titlePick} onTitle={onTitle} labels={numLabels} settled={outLine !== null} titleGame={words.titleGame} />
             {tree.footnote && <p className="mt-2 text-xs text-ink-muted">{tree.footnote}</p>}
           </section>
           {helpBoard && helpBoard.help.length > 0 && <HelpElsewhere board={helpBoard} locks={locks} onPick={onHelpPick} labels={numLabels} />}
@@ -352,7 +352,7 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       rail={
         <>
           {board?.race && <PlayoffRaceCard race={board.race} lab={labHref(locks, teamId, titles)} />}
-          <ConferenceRace outlook={outlook} names={names} teamId={teamId} label={`${conferenceName(conference)} race`} sub={words.oddsHeading} />
+          <ConferenceRace outlook={outlook} names={names} teamId={teamId} label={`${conferenceName(conference)} race`} sub={words.oddsHeading} titleGame={words.titleGame} />
           <YourPicks picks={picks} names={names} onRemove={remove} />
           <p className="text-xs text-ink-muted">* Playoff odds are our own estimate, not the committee. Odds from {ITERATIONS.toLocaleString("en-US")} simulated seasons; “In” and “Out” are proven. {dataNote(through)}</p>
           <Colophon />

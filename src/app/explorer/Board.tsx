@@ -163,11 +163,13 @@ const Tag = ({ children }: { children: ReactNode }) => (
  * The team's own games, week by week: each result with the team's playoff and title-game odds if it happens. After
  * them, its conference title game, pickable once it's in the likeliest matchup.
  */
-export function WeekByWeek({ weeks, outlook, board, teamId, team, names, locks, onPick, title, onTitle, labels, settled = false }: {
+export function WeekByWeek({ weeks, outlook, board, teamId, team, names, locks, onPick, title, onTitle, labels, settled = false, titleGame = true }: {
   weeks: SeasonWeek[]; outlook: TeamOutlook; board: TeamBoard | null; teamId: number; team: string; names: Record<number, string>;
   locks: Locks; onPick: PickFn;
   /** The team's title game is proven out: its results show the playoff odds only. */
   settled?: boolean;
+  /** False where first place wins the league: a clinched result reads "Won", not "In". */
+  titleGame?: boolean;
   /** The picked title-game winner, if any. */
   title: number | null; onTitle: (winner: number | undefined) => void;
   labels: { titleGame: string; playoff: string; projected: string; projectedNote: string };
@@ -184,7 +186,7 @@ export function WeekByWeek({ weeks, outlook, board, teamId, team, names, locks, 
     // The header's proven status covers a result the picks allow; the other side of a picked game swaps the pick.
     const nums = (playoff: number | undefined, titleText: string | undefined, titleP: number | undefined, winner: number) =>
       settled ? [{ value: show(playoff), label: labels.playoff }] : [{ value: show(playoff), label: labels.playoff }, {
-        value: titleText ?? (titleP === undefined ? "—" : formatTitleOdds(titleP, locks[gameId] === undefined || locks[gameId] === winner ? outlook.status : status)),
+        value: titleText ?? (titleP === undefined ? "—" : formatTitleOdds(titleP, locks[gameId] === undefined || locks[gameId] === winner ? outlook.status : status, titleGame)),
         label: labels.titleGame,
       }];
     const mine = wins(teamId, team), theirs = wins(opponentId, opponent);
@@ -379,7 +381,7 @@ function RaceBlock({ title, items, columns }: { title: string | null; items: Rac
 }
 
 /** The conference title race: title-game odds, the five likeliest and the team. */
-export function ConferenceRace({ outlook, names, teamId, label, sub }: { outlook: TeamOutlook[]; names: Record<number, string>; teamId: number; label: string; sub: string }) {
+export function ConferenceRace({ outlook, names, teamId, label, sub, titleGame = true }: { outlook: TeamOutlook[]; names: Record<number, string>; teamId: number; label: string; sub: string; /** False where first place wins the league: a clinched team reads "Won". */ titleGame?: boolean }) {
   const key = (o: TeamOutlook) => (o.status === "clinched" ? 2 : o.status === "eliminated" ? -1 : o.titleGame);
   const race = [...outlook].sort((a, b) => key(b) - key(a) || names[a.teamId].localeCompare(names[b.teamId]));
   const top = race.slice(0, 5);
@@ -391,7 +393,7 @@ export function ConferenceRace({ outlook, names, teamId, label, sub }: { outlook
       <div className="rounded bg-board-deep py-1.5">
         {rows.map((o) => (
           <BoardRow key={o.teamId} name={<TeamName id={o.teamId} name={names[o.teamId]} abbreviate />} record={`${o.record.conferenceWins}-${o.record.conferenceLosses}`}
-            odds={formatTitleOdds(o.titleGame, o.status)} me={o.teamId === teamId} />
+            odds={formatTitleOdds(o.titleGame, o.status, titleGame)} me={o.teamId === teamId} />
         ))}
       </div>
     </section>

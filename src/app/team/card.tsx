@@ -29,7 +29,7 @@ export function teamScores(teamId: number): { name: string; rank: string | null;
     name: team.name, rank: ranks[teamId] ?? null, record: formatRecord(me.record, conference),
     scores: [
       { label: `${labels.playoff}*`, value: formatPlayoff(me.playoff, me.cfp, me.status, me.autoBid, me.postseasonBan) },
-      { label: words.label, value: formatTitleOdds(me.titleGame, me.status) },
+      { label: words.label, value: formatTitleOdds(me.titleGame, me.status, words.titleGame) },
       // With no title game, winning the race is winning the conference: one number, not two.
       ...(words.titleGame ? [{ label: labels.champion, value: formatChampion(me) }] : []),
     ],

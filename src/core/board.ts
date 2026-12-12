@@ -367,7 +367,7 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
   });
 
   const show = (p: number) => formatSideOdds(p, "alive");
-  const showTitle = (p: number) => formatTitleOdds(p, titleStatus);
+  const showTitle = (p: number) => formatTitleOdds(p, titleStatus, !titled || hasGame);
   const base = teamRecord(season, teamId);
   const most = own.length;
 
@@ -413,7 +413,8 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
       if (champ[it]) { won++; wonIn += inField[it]; } else atLarge += inField[it];
     }
     const champText = won === 0 || wonIn / won >= 0.995 ? "The champion gets a spot." : `The champion gets in ${formatOdds(wonIn / won)} of the time.`;
-    ways.push({ label: `Win the ${conferenceName(conference!)}`, odds: won / n, oddsText: show(won / n), text: champText });
+    // With no title game, first place is the title, so a proven first place reads "Won" (and proven out "Out").
+    ways.push({ label: `Win the ${conferenceName(conference!)}`, odds: won / n, oddsText: hasGame ? show(won / n) : showTitle(won / n), text: champText });
     if (atLarge > 0) {
       // Where the at-large seasons come from: the record most of them finish with.
       const at = byWins.map((r, w) => ({ w, k: r.atLarge })).filter((x) => x.k > 0).sort((x, y) => y.k - x.k || y.w - x.w);

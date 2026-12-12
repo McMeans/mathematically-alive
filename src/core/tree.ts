@@ -687,12 +687,12 @@ export function pathTree(season: Season, opts: TreeOptions, shared?: SimResult, 
     const pHome = gameWinProbability(season, g);
     const chances = { homeWinChance: `${formatOdds(pHome)} to win`, awayWinChance: `${formatOdds(1 - pHome)} to win` };
     if (locked !== undefined) {
-      const mine = formatTitleOdds(titleGame, statusOf(root.outcome));
+      const mine = formatTitleOdds(titleGame, statusOf(root.outcome), data.titleGame);
       w.games.push({ gameId: g.id, homeId: g.homeId, awayId: g.awayId, home: name(g.homeId), away: name(g.awayId),
         ifHome: locked === g.homeId ? mine : swapped(g.id), ifAway: locked === g.awayId ? mine : swapped(g.id), swing: Infinity, likely: null, matters: true, helps: null, impact: null, ...chances });
     } else if (h) {
       const side = (odds: number | null, proof: "in" | "out" | null) =>
-        odds === null && proof === null ? "—" : formatTitleOdds(odds ?? 0, statusOf(proof));
+        odds === null && proof === null ? "—" : formatTitleOdds(odds ?? 0, statusOf(proof), data.titleGame);
       const matters = h.now || h.scenario !== null || likelyIds.has(g.id);
       if (!matters) w.quiet++;
       w.games.push({ gameId: g.id, homeId: g.homeId, awayId: g.awayId, home: name(g.homeId), away: name(g.awayId),
