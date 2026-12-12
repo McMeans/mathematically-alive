@@ -206,6 +206,16 @@ describe("national simulation with 24 teams and no power title games", { timeout
     expect(card.bracket!.games.filter((g) => g.round === "Second round")).toHaveLength(8);
   });
 
+  it("the Group of Six conferences still play title games in 2027, so their champions come from them", () => {
+    const g6Conferences = ["Mid-American", "Conference USA", "Mountain West", "American Athletic", "Pac-12", "Sun Belt"];
+    const all = simulateNational(season, { iterations: 100, seed: SEED, conferences: [...POWER, ...g6Conferences] });
+    for (const c of g6Conferences) {
+      const teams = all.teams.filter((t) => conf.get(t.teamId) === c);
+      expect(teams.reduce((s, t) => s + (t.titleGame ?? 0), 0)).toBeCloseTo(2, 6);
+      expect(teams.reduce((s, t) => s + (t.champion ?? 0), 0)).toBeCloseTo(1, 6);
+    }
+  });
+
   it("Notre Dame's page names no automatic bid in 2027", () => {
     const nd = id("Notre Dame");
     const route = (s: Season) => independentOutlook(s, { iterations: 50, seed: SEED }).teams.find((t) => t.teamId === nd)!.route;
