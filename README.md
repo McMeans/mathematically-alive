@@ -43,7 +43,7 @@ To refresh the data yourself, put a [CollegeFootballData](https://collegefootbal
 - `src/app`: the Next.js site.
 - `tests/blackbox`: tests that drive only the public API of `src/core`.
 
-[`SPEC.md`](SPEC.md) explains how every number is made and each conference's tiebreak rules. [`CLAUDE.md`](CLAUDE.md) has the layout, testing rules and the checks a change must pass.
+[`SPEC.md`](SPEC.md) explains how every number is made and each conference's tiebreak rules. [`AGENTS.md`](AGENTS.md) has the layout, testing rules and the checks a change must pass.
 
 ## License
 

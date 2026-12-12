@@ -1,6 +1,6 @@
 # Plan: Season Lab
 
-Status: phases 1–4 shipped (core; `/lab` page, which replaced `/national`; Conferences tab and fills; change log, ranking reasons and big games), November 2026. Each phase is one PR (core and app may split), following `CLAUDE.md`: black-box
+Status: phases 1–4 shipped (core; `/lab` page, which replaced `/national`; Conferences tab and fills; change log, ranking reasons and big games), November 2026. Each phase is one PR (core and app may split), following `AGENTS.md`: black-box
 tests in the same change, the coverage gate, the `pr-review` skill. Read with `SPEC.md` and `docs/plan-national.md`.
 
 ## Goal

@@ -1,7 +1,7 @@
 # Plan: every FBS conference and a full playoff simulator
 
 Status: proposed, November 2026. Each phase below is one PR (or a core PR plus an app PR, as the conference
-additions shipped), and each follows `CLAUDE.md`: black-box tests in the same change, the coverage gate, the
+additions shipped), and each follows `AGENTS.md`: black-box tests in the same change, the coverage gate, the
 `pr-review` skill. Read with `SPEC.md`.
 
 This plan assumes the SEC PRs #27 (core) and #28 (app) are merged. Everything below that names the SEC,
