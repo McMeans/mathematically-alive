@@ -1,7 +1,8 @@
 // National simulation, stages 2 to 5 (docs/plan-national.md, phase 4), one pass per simulated season on top of
 // the regular season that simulateSeason plays out (stage 1):
 // 2. Conference title games: each simulated conference's rules (rules.ts) pick its two teams, and the game is
-//    played at a neutral site with the season's simulated ratings, or taken from the data once it is scheduled.
+//    played at a neutral site with the season's simulated ratings, or taken from the data once it is scheduled. A
+//    conference with no title game that season (the power conferences from 2027) crowns the first of the two.
 // 3. Committee stand-in ranking (committee.ts) of every FBS team, from the season's simulated record, rating and
 //    schedule, the title games included, with each team's score drawn once per season around the fitted model.
 // 4. Playoff field (playoff.ts): the season's format picks and seeds the field from that ranking and the champions.
@@ -9,8 +10,8 @@
 // Every draw comes from a stream hashed from (seed, iteration, conference, team or bracket game), so a lock changes only its own
 // game's draw and what-if runs stay paired with the base run.
 import { COMMITTEE_WEIGHTS as W } from "./committee-weights";
-import { powerConferences, teamRating, titleGameIndex, type CommitteeFeatures } from "./committee";
-import { announcedField, bracketGames, championsNeeded, fieldPicker, findFormat, playoffRun, type AnnouncedField, type PlayoffRun } from "./playoff";
+import { playsTitleGame, powerConferences, teamRating, titleGameIndex, type CommitteeFeatures } from "./committee";
+import { announcedField, bracketGames, bracketRounds, byeCount, championsNeeded, fieldPicker, findFormat, playoffRun, type AnnouncedField, type PlayoffRun } from "./playoff";
 import { holdCeilings, liveModel, movedScore, resultPoints } from "./live";
 import { isArmyNavy, type Game, type Season } from "./season";
 import { HOME_FIELD } from "./odds";
@@ -25,7 +26,8 @@ export type NationalOptions = {
   locks?: Record<number, number>;
   /**
    * Forced title-game winners: conference -> the team that wins its title game, in the seasons that team plays in it.
-   * A title game already final in the data keeps its real result. Each conference must be simulated, each team a member.
+   * A title game already final in the data keeps its real result. Each conference must be simulated and play a title
+   * game that season, each team a member.
    */
   titleLocks?: Record<string, number>;
   /**
@@ -65,9 +67,15 @@ export type NationalOptions = {
 export type NationalTeam = {
   teamId: number;
   conference: string | null;
-  /** Share of seasons it plays in its conference's title game; null when that game isn't simulated. */
+  /**
+   * Share of seasons it plays in its conference's title game; null when that game isn't simulated, or the conference
+   * plays none that season.
+   */
   titleGame: number | null;
-  /** Share of seasons it wins its conference's title game; null when that game isn't simulated. */
+  /**
+   * Share of seasons it wins its conference: its title game, or with none that season, first place. Null when the
+   * conference isn't simulated.
+   */
   champion: number | null;
   /** Its average place in the committee stand-in ranking (1 is best). */
   meanRank: number;
@@ -88,11 +96,13 @@ export type NationalTeam = {
 export type NationalPlayoff = {
   /** In the field. */
   field: number;
-  /** A first-round bye (seeds 1-4 of a 12-team field). */
+  /** A first-round bye (seeds 1-4 of a 12-team field, 1-8 of a 24-team one). */
   bye: number;
   /** seeds[s - 1]: the share of seasons it is seed s. */
   seeds: number[];
-  /** Plays in a quarterfinal (a bye or a first-round win); null in a four-team format. */
+  /** Plays in a second-round game (a bye or a first-round win); null but in a 24-team format. */
+  secondRound: number | null;
+  /** Plays in a quarterfinal (in a 12-team format, a bye or a first-round win); null in a four-team format. */
   quarterfinal: number | null;
   semifinal: number;
   final: number;
@@ -136,7 +146,7 @@ export type NationalResult = {
   /**
    * For `NationalOptions.teamId` only (empty otherwise, or with no playoff): each of its unplayed games in schedule
    * order, with its shares of seasons in the playoff field and (null when its conference's title game isn't
-   * simulated) in that title game if it wins or loses that game.
+   * simulated, or it plays none that season) in that title game if it wins or loses that game.
    */
   games: { gameId: number; fieldIfWin: number; fieldIfLose: number; titleIfWin: number | null; titleIfLose: number | null }[];
   /**
@@ -207,6 +217,8 @@ export type TitleRace = {
   data: ConferenceData;
   /** The title game in `season.games`, once the data has it, else null. */
   game: Game | null;
+  /** Whether the conference plays a title game that season; without one, the rules' first place is champion. */
+  played: boolean;
   odds: (a: number, b: number, shiftA: number, shiftB: number) => number;
 };
 
@@ -214,7 +226,8 @@ export type TitleRace = {
 export function titleRace(season: Season, conference: string): TitleRace {
   const data = conferenceData(season, conference);
   const i = titleGameIndex(season, data.ids);
-  return { conference, data, game: i < 0 ? null : season.games[i], odds: neutralOdds(season) };
+  const played = playsTitleGame(conference, season.year);
+  return { conference, data, game: played && i >= 0 ? season.games[i] : null, played, odds: neutralOdds(season) };
 }
 
 /** The data's title game, when it is between `a` and `b` (the teams the rules picked). */
@@ -239,6 +252,7 @@ export function playTitleGame(
   locked?: number,
 ): [number, number, number] {
   const [a, b] = championshipFromData(race.data, winnerOf, { draw: tiebreakDraw(seed, iteration, race.conference), rank });
+  if (!race.played) return [a, b, a];
   const g = gameBetween(race, a, b);
   if (g?.completed) return [a, b, winnerOf(g)];
   if (locked === a || locked === b) return [a, b, locked];
@@ -248,6 +262,7 @@ export function playTitleGame(
 
 /** The title game between `a` and `b` as if no title game were locked: the data's game, or the season's roll. */
 const naturalTitle = (race: TitleRace, seed: number, iteration: number, a: number, b: number, winnerOf: (game: Game) => number, shift: (teamId: number) => number): number => {
+  if (!race.played) return a;
   const g = gameBetween(race, a, b);
   if (g) return winnerOf(g);
   return titleRoll(seed, iteration, race.conference) < race.odds(a, b, shift(a), shift(b)) ? a : b;
@@ -264,6 +279,7 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
   for (const [c, id] of Object.entries(titleLocks)) {
     const race = races.find((r) => r.conference === c);
     if (!race) throw new Error(`${c}'s title game isn't simulated, so it can't be locked`);
+    if (!race.played) throw new Error(`${c} plays no title game in ${season.year}, so it can't be locked`);
     if (!race.data.ids.has(id)) throw new Error(`team ${id} is not in ${c}`);
   }
   const bracketLocks = opts.bracketLocks ?? {};
@@ -281,6 +297,11 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
   const T = format?.teams ?? 12;
   const bracket = bracketGames(T);
   const B = bracket.length;
+  // Each game's round, and the round of each seed's first game (past the first round for a bye).
+  const rounds = bracketRounds(T);
+  const R = rounds[B - 1] + 1;
+  const entry = Array.from({ length: T }, (_, s) => rounds[bracket.findIndex(([x, y]) => x === s || y === s)]);
+  const byes = byeCount(T);
   for (const k of Object.keys(bracketLocks)) {
     const g = Number(k);
     if (!Number.isInteger(g) || g < 0 || g >= B) throw new Error(`bracket game ${k} doesn't exist`);
@@ -479,9 +500,9 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
   // Counted in seasons, each weighing `weight` (1, but for an estimate's seasons).
   const seedCount = new Float64Array(F * T);
   const inField = new Float64Array(F);
-  const reached = [new Float64Array(F), new Float64Array(F), new Float64Array(F), new Float64Array(F)]; // QF, SF, final, title
+  // reached[r]: seasons it plays in round r (0 the first round), reached[R]: seasons it wins the final.
+  const reached = Array.from({ length: R + 1 }, () => new Float64Array(F));
   let weight = 1;
-  const roundOf = (g: number): number => (g === B - 1 ? 2 : T === 4 || g >= 8 ? 1 : g >= 4 ? 0 : -1);
   const inTitle = new Map<number, number>();
   const won = new Map<number, number>();
   for (const r of races) for (const id of r.data.ids) { inTitle.set(id, 0); won.set(id, 0); }
@@ -516,8 +537,8 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
     const ci = idx(ch);
     const li = idx(ch === a ? b : a);
     if (ci >= 0 && power.has(race.conference)) champ[ci] = sign > 0 ? 1 : 0;
-    // A title game already in the data was counted with the season's games.
-    if (gameBetween(race, a, b)) return;
+    // A title game already in the data was counted with the season's games; a conference with none has nothing to add.
+    if (!race.played || gameBetween(race, a, b)) return;
     if (ci >= 0) { w[ci] += sign; titleSos[ci] += sign * teamRating(byId.get(ch === a ? b : a)); titleN[ci] += sign; }
     if (li >= 0) { l[li] += sign; titleSos[li] += sign * teamRating(byId.get(ch)); titleN[li] += sign; }
   };
@@ -635,7 +656,7 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
       const k = idx(id);
       seedCount[k * T + s] += weight;
       inField[k] += weight;
-      if (T === 12 && s < 4) reached[0][k] += weight;
+      reached[entry[s]][k] += weight;
     });
 
     // The focus team's games the other way, one at a time, everything else in the season unchanged: stage 2 again
@@ -737,15 +758,11 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
       }
       slots[it * B + g] = win;
       natSlots[it * B + g] = nat;
-      // Rounds reached: a first-round win is a quarterfinal (byes were counted with the seeds); semifinals and the
-      // final count both teams.
-      const r = roundOf(g);
-      if (r < 0) reached[0][idx(win)] += weight;
-      else if (r > 0) { reached[r][idx(a)] += weight; reached[r][idx(b)] += weight; }
+      // Rounds reached: the winner plays in the next round (each seed's first game was counted with the seeds); the
+      // final's winner is the champion.
+      reached[rounds[g] + 1][idx(win)] += weight;
     }
-    const champion = slots[it * B + B - 1];
-    playoffChamps[it] = champion;
-    reached[3][idx(champion)] += weight;
+    playoffChamps[it] = slots[it * B + B - 1];
   };
 
   // The seasons counted, in order: every one, or for an estimate the earlier run's seasons kept, with their weights.
@@ -778,22 +795,24 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
     const seeds = Array.from({ length: T }, (_, s) => seedCount[k * T + s] / m);
     return {
       field: inField[k] / m,
-      bye: T === 12 ? seeds.slice(0, 4).reduce((sum, x) => sum + x, 0) : 0,
+      bye: seeds.slice(0, byes).reduce((sum, x) => sum + x, 0),
       seeds,
-      quarterfinal: T === 12 ? reached[0][k] / m : null,
-      semifinal: reached[1][k] / m,
-      final: reached[2][k] / m,
-      champion: reached[3][k] / m,
+      secondRound: T === 24 ? reached[R - 4][k] / m : null,
+      quarterfinal: T === 4 ? null : reached[R - 3][k] / m,
+      semifinal: reached[R - 2][k] / m,
+      final: reached[R - 1][k] / m,
+      champion: reached[R][k] / m,
       run: announced ? playoffRun(season, announced.seeds, fbsIds[k]) : null,
     };
   };
   const simulatedTeams = new Set(races.flatMap((r) => [...r.data.ids]));
+  const titleGameTeams = new Set(races.filter((r) => r.played).flatMap((r) => [...r.data.ids]));
   const teamsOut: NationalTeam[] = fbs.map((t, k) => {
     const simulated = simulatedTeams.has(t.id);
     return {
       teamId: t.id,
       conference: t.conference,
-      titleGame: simulated ? inTitle.get(t.id)! / m : null,
+      titleGame: titleGameTeams.has(t.id) ? inTitle.get(t.id)! / m : null,
       champion: simulated ? won.get(t.id)! / m : null,
       meanRank: rankSum[k] / m,
       top4: top[0][k] / m,
@@ -866,7 +885,7 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
     teams: teamsOut,
     games: own.map((o) => ({
       gameId: games[o.i].id, fieldIfWin: o.field[0] / m, fieldIfLose: o.field[1] / m,
-      titleIfWin: focusRace < 0 ? null : o.title[0] / m, titleIfLose: focusRace < 0 ? null : o.title[1] / m,
+      titleIfWin: focusRace < 0 || !races[focusRace].played ? null : o.title[0] / m, titleIfLose: focusRace < 0 || !races[focusRace].played ? null : o.title[1] / m,
     })),
     // Worked out when first read (the Lab's big games), from the seasons kept: each game's result is its lock, or
     // its natural result.

@@ -60,7 +60,7 @@ export type Game = {
  * its two teams (CFBD's `playoff` field on postseason games, from the 2024 season).
  */
 export type PlayoffGame = Game & {
-  /** CFBD's round: "first_round", "quarterfinal", "semifinal" or "championship". */
+  /** CFBD's round: "first_round", "quarterfinal", "semifinal" or "championship" ("second_round" assumed for 2027 on). */
   round: string;
   homeSeed: number | null;
   awaySeed: number | null;

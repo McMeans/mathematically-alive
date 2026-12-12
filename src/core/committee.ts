@@ -44,6 +44,14 @@ export type CommitteeOptions = {
 export const powerConferences = (year: number): readonly string[] =>
   year <= 2023 ? ["ACC", "Big 12", "Big Ten", "Pac-12", "SEC"] : ["ACC", "Big 12", "Big Ten", "SEC"];
 
+/**
+ * Whether the conference plays a title game that season. From 2027 the power conferences don't (CFP Management
+ * Committee, Nov. 9, 2026, with the 24-team playoff): each names its champion from the regular season, taken here as
+ * the first place its tiebreak rules give.
+ */
+export const playsTitleGame = (conference: string, year: number): boolean =>
+  !(year >= 2027 && powerConferences(year).includes(conference));
+
 /** Missing ratings, as the simulation counts them: 0 for FBS teams, -10 below FBS. */
 export const teamRating = (t: Team | undefined): number => t?.rating ?? (t?.classification === "fbs" ? 0 : -10);
 

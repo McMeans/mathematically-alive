@@ -7,7 +7,7 @@ import { simulateNational, titleRace, type NationalResult } from "./national";
 import { COMMITTEE_WEIGHTS as W } from "./committee-weights";
 import { powerConferences } from "./committee";
 import { conferenceName, conferenceShort, formatFine, formatOdds, formatSideOdds, shownChange } from "./paths";
-import { announcedField, bracketGames, findFormat } from "./playoff";
+import { announcedField, bracketGames, findFormat, type FieldSize } from "./playoff";
 import { INDEPENDENTS, teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, mix, mulberry32, neutralOdds } from "./sim";
 import { provenStatus, type ProvenStatus } from "./proof";
@@ -507,7 +507,7 @@ export function labCard(season: Season, lab: SeasonLab, bracket?: LabBracketPick
 /** A filled-in bracket as the share card draws it. `b` is already checked (`decodeLabBracket`) or from the Lab itself. */
 function bracketCard(season: Season, b: LabBracketPicks): NonNullable<LabCard["bracket"]> {
   const team = new Map(season.teams.map((t) => [t.id, t]));
-  const games = bracketGames(b.seeds.length as 4 | 12);
+  const games = bracketGames(b.seeds.length as FieldSize);
   const slot = (id: number): LabCardSlot => {
     const t = team.get(id);
     return { seed: b.seeds.indexOf(id) + 1, teamId: id, name: t?.name ?? `Team ${id}`, abbr: t?.abbreviation ?? t?.name ?? `Team ${id}` };

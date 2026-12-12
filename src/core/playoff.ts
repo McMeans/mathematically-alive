@@ -3,18 +3,23 @@
 import { committeeRanking, powerConferences } from "./committee";
 import type { Season } from "./season";
 
+/** How many teams a playoff field holds. */
+export type FieldSize = 4 | 12 | 24;
+
 export type PlayoffFormat = {
   /** Seasons this format covers. */
   seasons: readonly number[];
   /** Where the rules come from. */
   source: string;
-  teams: 4 | 12;
+  teams: FieldSize;
   /**
    * Automatic bids. "none": the top four by ranking. "top5Champions": the five highest-ranked conference champions,
-   * from any conference. "power4G6": each power conference's champion, the highest-ranked Group of Six team
-   * (champion or not), and Notre Dame when it ranks in the top 12.
+   * from any conference. "power4G6": each power conference's champion and the highest-ranked Group of Six team
+   * (champion or not).
    */
   autoBids: "none" | "top5Champions" | "power4G6";
+  /** Notre Dame gets an automatic bid when it ranks this high or better (12 in 2026); null when it has none. */
+  notreDameTop: number | null;
   /** "ranking": seeds go straight by ranking. "topChampions": the four highest-ranked champions are seeds 1-4. */
   seeding: "ranking" | "topChampions";
 };
@@ -24,6 +29,7 @@ const FORMATS: readonly PlayoffFormat[] = [
     seasons: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023],
     source: "CFP selection committee protocol, four-team format (2014-2023): the top four teams in the final ranking, 1 vs 4 and 2 vs 3 in the semifinals.",
     teams: 4,
+    notreDameTop: null,
     autoBids: "none",
     seeding: "ranking",
   },
@@ -31,6 +37,7 @@ const FORMATS: readonly PlayoffFormat[] = [
     seasons: [2024],
     source: "CFP Board of Managers, 12-team format (Sept. 2, 2022; five-plus-seven model, Dec. 6, 2023): the five highest-ranked conference champions and the next seven; the four highest-ranked champions are seeds 1-4 with byes.",
     teams: 12,
+    notreDameTop: null,
     autoBids: "top5Champions",
     seeding: "topChampions",
   },
@@ -38,6 +45,7 @@ const FORMATS: readonly PlayoffFormat[] = [
     seasons: [2025],
     source: "CFP Management Committee, May 22, 2025: straight seeding by the final ranking, top four with byes; the five highest-ranked conference champions still get in.",
     teams: 12,
+    notreDameTop: null,
     autoBids: "top5Champions",
     seeding: "ranking",
   },
@@ -47,6 +55,16 @@ const FORMATS: readonly PlayoffFormat[] = [
       "CFP Management Committee, 2026 season (no rule document published; reported by SI, Jan. 27, 2026, https://www.si.com/college/boise-state/football/college-football-playoff-changes-format-for-group-of-six-representation, Front Office Sports, Feb. 2, 2026, and NCAA.com, Feb. 3, 2026, https://www.ncaa.com/news/football/article/2026-02-03/how-college-football-playoff-automatic-qualifiers-work-byes-seeds): 12 teams; the ACC, Big 12, Big Ten and SEC champions, the highest-ranked Group of Six team whether or not it won its conference, and Notre Dame with a top-12 finish get in; seven at-large; straight seeding, top four with byes, no reseeding.",
     teams: 12,
     autoBids: "power4G6",
+    notreDameTop: 12,
+    seeding: "ranking",
+  },
+  {
+    seasons: [2027, 2028, 2029, 2030, 2031],
+    source:
+      "CFP Management Committee, Nov. 9, 2026 (24 teams from 2027 through at least 2031-32; reported by The Lantern, Nov. 9, 2026, https://www.thelantern.com/2026/11/college-football-playoff-expanding-to-24-team-format-for-2027-season-eliminating-power-four-conference-championship-games/, Yahoo Sports, Nov. 10, 2026, https://sports.yahoo.com/articles/college-football-playoff-expansion-explained-185649089.html, and CBS Sports, https://www.cbssports.com/college-football/news/college-football-playoff-format-expanding-to-24-teams-for-2027-season/): 24 teams; the ACC, Big 12, Big Ten and SEC champions (no title games: each conference names its own) and the highest-ranked Group of Six team get in; 19 at-large; the top eight seeds have first-round byes; the first two rounds on campus. Assumed until the CFP publishes them: straight seeding by the ranking, the Group of Six bid needing no conference title (sources differ), no Notre Dame bid, and a fixed bracket with no reseeding.",
+    teams: 24,
+    autoBids: "power4G6",
+    notreDameTop: null,
     seeding: "ranking",
   },
 ];
@@ -87,6 +105,8 @@ export function fieldPicker(season: Season): FieldPicker {
   // The ranking without barred teams, reused across calls the same way.
   const eligible: number[] = [];
   const powerCount = power.size;
+  // Notre Dame's automatic bid reaches this deep in the ranking (0: no bid).
+  const ndTop = format.notreDameTop ?? 0;
   return (all, isChampion) => {
     let ranking: ArrayLike<number> = all;
     if (barred.size > 0) {
@@ -103,13 +123,13 @@ export function fieldPicker(season: Season): FieldPicker {
     } else {
       let g6Taken = false;
       let champs = 0;
-      // Past the top 12 with every power champion and the Group of Six team found, nothing else gets a bid.
-      for (let k = 0; k < n && !(k >= 12 && g6Taken && champs === powerCount); k++) {
+      // Past Notre Dame's reach with every power champion and the Group of Six team found, nothing else gets a bid.
+      for (let k = 0; k < n && !(k >= ndTop && g6Taken && champs === powerCount); k++) {
         const id = ranking[k];
         const c = conf.get(id);
         if (c != null && power.has(c) && isChampion(id)) { autos.push(k); champs++; }
         else if (!g6Taken && g6.has(id)) { autos.push(k); g6Taken = true; }
-        else if (id === notreDame && k < 12) autos.push(k);
+        else if (id === notreDame && k < ndTop) autos.push(k);
       }
     }
     // The rest go at large, best ranked first; the field lists everyone in ranking order.
@@ -140,12 +160,25 @@ export function playoffField(season: Season, ranking: readonly number[], champio
 /**
  * The bracket as games over seed slots (0 is seed 1). Each game is [a, b, home]: a and b are a seed slot or, when
  * written as ~g, the winner of game g; home is true when `a` (the higher seed) hosts. The last game is the final.
- * 12 teams: first round 5-12, 6-11, 7-10, 8-9 at the higher seed; quarterfinals at neutral sites with 1-4 against
- * the winners (1 meets 8/9, 2 meets 7/10, 3 meets 6/11, 4 meets 5/12); semifinals 1/8/9 bracket against 4/5/12, 2
- * against 3; no reseeding. 4 teams: 1 vs 4, 2 vs 3, then the final, all neutral.
+ * 24 teams: first round 9-24, 10-23, ... 16-17 at the higher seed; second round at seeds 1-8 against the winners (1
+ * meets 16/17, 2 meets 15/18, ... 8 meets 9/24); quarterfinals at neutral sites, 1/16/17/8/9/24 against
+ * 4/13/20/5/12/21 and 2/15/18/7/10/23 against 3/14/19/6/11/22; then semifinals and the final in that bracket, no
+ * reseeding (the CFP hasn't published its bracket: this is the standard one). 12 teams: first round 5-12, 6-11,
+ * 7-10, 8-9 at the higher seed; quarterfinals at neutral sites with 1-4 against the winners (1 meets 8/9, 2 meets
+ * 7/10, 3 meets 6/11, 4 meets 5/12); semifinals 1/8/9 bracket against 4/5/12, 2 against 3; no reseeding. 4 teams:
+ * 1 vs 4, 2 vs 3, then the final, all neutral.
  */
-export function bracketGames(teams: 4 | 12): readonly (readonly [number, number, boolean])[] {
+export function bracketGames(teams: FieldSize): readonly (readonly [number, number, boolean])[] {
   if (teams === 4) return [[0, 3, false], [1, 2, false], [~0, ~1, false]];
+  if (teams === 24) {
+    return [
+      ...Array.from({ length: 8 }, (_, g) => [8 + g, 23 - g, true] as const),
+      ...Array.from({ length: 8 }, (_, s) => [s, ~(7 - s), true] as const),
+      [~8, ~15, false], [~11, ~12, false], [~9, ~14, false], [~10, ~13, false],
+      [~16, ~17, false], [~18, ~19, false],
+      [~20, ~21, false],
+    ];
+  }
   return [
     [4, 11, true], [5, 10, true], [6, 9, true], [7, 8, true],
     [0, ~3, false], [1, ~2, false], [2, ~1, false], [3, ~0, false],
@@ -153,6 +186,19 @@ export function bracketGames(teams: 4 | 12): readonly (readonly [number, number,
     [~8, ~9, false],
   ];
 }
+
+/**
+ * Each bracket game's round, 0 for the first round: one past the later of the games feeding it. Not part of the public
+ * API.
+ */
+export function bracketRounds(teams: FieldSize): number[] {
+  const rounds: number[] = [];
+  bracketGames(teams).forEach(([a, b], g) => { rounds[g] = 1 + Math.max(a >= 0 ? -1 : rounds[~a], b >= 0 ? -1 : rounds[~b]); });
+  return rounds;
+}
+
+/** How many seeds skip the first round: 8 of 24, 4 of 12, none of 4. Not part of the public API. */
+export const byeCount = (teams: FieldSize): number => (teams === 24 ? 8 : teams === 12 ? 4 : 0);
 
 /** The field the committee announced, seed 1 first, and where it came from. */
 export type AnnouncedField = {
@@ -228,7 +274,7 @@ export type PlayoffRun = {
 };
 
 const ROUND_NAMES: Record<string, string> = {
-  first_round: "first round", quarterfinal: "quarterfinal", semifinal: "semifinal", championship: "national title game",
+  first_round: "first round", second_round: "second round", quarterfinal: "quarterfinal", semifinal: "semifinal", championship: "national title game",
 };
 
 /** A team's run through the announced field and the playoff games played so far. Not part of the public API. */
@@ -239,7 +285,7 @@ export function playoffRun(season: Season, field: readonly number[], teamId: num
   const head = `Seed ${seed} in the playoff`;
   const played = (season.playoffGames ?? []).filter((g) => g.completed && (g.homeId === teamId || g.awayId === teamId));
   const last = played[played.length - 1];
-  if (!last) return { seed, state: "in", text: field.length === 12 && seed <= 4 ? `${head}, with a first-round bye` : head };
+  if (!last) return { seed, state: "in", text: seed <= byeCount(field.length as FieldSize) ? `${head}, with a first-round bye` : head };
   const other = last.homeId === teamId ? last.awayId : last.homeId;
   const name = season.teams.find((t) => t.id === other)?.name ?? `Team ${other}`;
   const score = `${Math.max(last.homePoints!, last.awayPoints!)}-${Math.min(last.homePoints!, last.awayPoints!)}`;

@@ -1,0 +1,176 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { committeeRanking, independentOutlook, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type Season } from "@/core";
+
+// The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
+// byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
+// (fixtures/cfp-2026.json) as if they were 2027's.
+const base = seasonFromCfbd((JSON.parse(readFileSync("fixtures/cfp-2026.json", "utf8")) as { snapshot: CfbdSnapshot }).snapshot);
+const season: Season = { ...base, year: 2027 };
+const POWER = ["ACC", "Big 12", "SEC", "Big Ten"];
+const N = 300;
+const SEED = 7;
+const conf = new Map(season.teams.map((t) => [t.id, t.conference]));
+const id = (name: string) => season.teams.find((t) => t.name === name)!.id;
+const isG6 = (teamId: number) => !POWER.includes(conf.get(teamId)!) && conf.get(teamId) !== "FBS Independents";
+const run = simulateNational(season, { iterations: N, seed: SEED, conferences: POWER });
+
+describe("the 2027 format", () => {
+  it("is 24 teams with no Notre Dame bid, from 2027 through 2031", () => {
+    for (let y = 2027; y <= 2031; y++) {
+      const f = playoffFormat(y);
+      expect(f.teams).toBe(24);
+      expect(f.autoBids).toBe("power4G6");
+      expect(f.notreDameTop).toBeNull();
+      expect(f.source).toContain("Nov. 9, 2026");
+    }
+    expect(playoffFormat(2026).notreDameTop).toBe(12);
+    expect(() => playoffFormat(2032)).toThrow("No playoff format for 2032");
+  });
+});
+
+describe("a 24-team field from a ranking", () => {
+  const ranking = committeeRanking(season).map((r) => r.teamId);
+  const nd = id("Notre Dame");
+  // Champions from deep in the ranking, one per power conference, and the top Group of Six team behind them.
+  const champions = POWER.map((c) => ranking.filter((t) => conf.get(t) === c)[10]);
+  const g6 = ranking.filter(isG6);
+  const others = ranking.filter((t) => t !== nd && !champions.includes(t) && !g6.includes(t));
+  // Notre Dame at `ndAt` (1-based) among the other teams, then the champions and the top Group of Six team at 30-34.
+  const ranked = (ndAt: number) => {
+    const r = others.slice(0, 29);
+    r.splice(ndAt - 1, 0, nd);
+    return [...r.slice(0, 29), ...champions, g6[0], ...r.slice(29), ...others.slice(29), ...g6.slice(1)];
+  };
+
+  it("takes the five automatic bids wherever they rank and 19 at large, seeded by ranking", () => {
+    const r = ranked(1);
+    const field = playoffField(season, r, champions);
+    expect(field).toHaveLength(24);
+    expect(new Set(field).size).toBe(24);
+    expect(field.slice(0, 19)).toEqual(r.slice(0, 19));
+    expect(field.slice(19)).toEqual([...champions, g6[0]]);
+  });
+
+  it("gives Notre Dame no automatic bid: 20th behind 19 at-large teams, it's out, though 12th is in", () => {
+    expect(playoffField(season, ranked(20), champions)).not.toContain(nd);
+    expect(playoffField(season, ranked(12), champions)).toContain(nd);
+    // The same Notre Dame, 12th under the 2026 format, takes its automatic bid even with every at-large spot full.
+    const in2026 = playoffField({ ...season, year: 2026 }, ranked(12), champions);
+    expect(in2026).toContain(nd);
+  });
+});
+
+describe("national simulation with 24 teams and no power title games", { timeout: 120_000 }, () => {
+  it("every season's field is 24 teams, the power champions and the top Group of Six team among them, in ranking order", () => {
+    let seasons = 0;
+    run.forEachIteration((_, s) => {
+      seasons++;
+      const field = s.field!;
+      expect(new Set(field).size).toBe(24);
+      for (const c of POWER) expect(field).toContain(s.champion(c));
+      expect(field).toContain(s.ranking.find(isG6));
+      const at = field.map((t) => s.ranking.indexOf(t));
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      expect(field).toContain(s.playoffChampion);
+    });
+    expect(seasons).toBe(N);
+  });
+
+  it("a power conference's champion is the first place its tiebreak rules give, with no title game played", () => {
+    expect(run.playoff).toBe(true);
+    run.forEachIteration((_, s) => {
+      for (const c of POWER) expect(s.champion(c)).toBe(s.titleGame(c)[0]);
+    });
+    for (const c of POWER) {
+      const members = run.teams.filter((t) => t.conference === c);
+      expect(members.every((t) => t.titleGame === null)).toBe(true);
+      expect(members.reduce((sum, t) => sum + t.champion!, 0)).toBeCloseTo(1, 9);
+    }
+  });
+
+  it("with no title games, the power conferences add no games: four fewer wins and losses a season than 2026", () => {
+    const with2026 = simulateNational(base, { iterations: N, seed: SEED, conferences: POWER });
+    const total = (r: typeof run, f: "wins" | "losses") => r.teams.reduce((sum, t) => sum + t.profile[f], 0);
+    expect(total(with2026, "wins") - total(run, "wins")).toBeCloseTo(4, 6);
+    expect(total(with2026, "losses") - total(run, "losses")).toBeCloseTo(4, 6);
+  });
+
+  it("round shares add up: 24 in, 8 byes, 16 in the second round, 8 quarterfinalists, 4 semifinalists, 2 finalists, 1 champion", () => {
+    const sum = (f: "field" | "bye" | "secondRound" | "quarterfinal" | "semifinal" | "final" | "champion") =>
+      run.teams.reduce((s, t) => s + (t.playoff![f] ?? 0), 0);
+    expect(sum("field")).toBeCloseTo(24, 9);
+    expect(sum("bye")).toBeCloseTo(8, 9);
+    expect(sum("secondRound")).toBeCloseTo(16, 9);
+    expect(sum("quarterfinal")).toBeCloseTo(8, 9);
+    expect(sum("semifinal")).toBeCloseTo(4, 9);
+    expect(sum("final")).toBeCloseTo(2, 9);
+    expect(sum("champion")).toBeCloseTo(1, 9);
+    for (const t of run.teams) {
+      const p = t.playoff!;
+      expect(p.seeds).toHaveLength(24);
+      expect(p.seeds.slice(0, 8).reduce((a, b) => a + b, 0)).toBeCloseTo(p.bye, 12);
+      expect(p.bye).toBeLessThanOrEqual(p.secondRound! + 1e-12);
+      expect(p.secondRound!).toBeLessThanOrEqual(p.field + 1e-12);
+      expect(p.quarterfinal!).toBeLessThanOrEqual(p.secondRound! + 1e-12);
+      expect(p.semifinal).toBeLessThanOrEqual(p.quarterfinal! + 1e-12);
+      expect(p.champion).toBeLessThanOrEqual(p.final + 1e-12);
+    }
+  });
+
+  it("a 12-team season has no second round", () => {
+    const r = simulateNational(base, { iterations: 50, seed: SEED, conferences: POWER });
+    expect(r.teams.every((t) => t.playoff!.secondRound === null)).toBe(true);
+  });
+
+  it("a power conference with no title game can't have one locked", () => {
+    const team = run.teams.find((t) => t.conference === "SEC")!.teamId;
+    expect(() => simulateNational(season, { iterations: 20, seed: SEED, conferences: POWER, titleLocks: { SEC: team } }))
+      .toThrow("SEC plays no title game in 2027, so it can't be locked");
+  });
+
+  it("a power team's own games carry no title-game odds; its playoff odds either way still come", () => {
+    const team = id("Georgia");
+    const r = simulateNational(season, { iterations: 100, seed: SEED, conferences: POWER, teamId: team });
+    expect(r.games.length).toBeGreaterThan(0);
+    for (const g of r.games) {
+      expect(g.titleIfWin).toBeNull();
+      expect(g.titleIfLose).toBeNull();
+      expect(g.fieldIfWin).toBeGreaterThanOrEqual(g.fieldIfLose);
+    }
+  });
+
+  it("the projected bracket: 8 first-round and 8 second-round games on campus, then 4 quarterfinals, 2 semifinals, the final", () => {
+    const view = nationalView(run)!;
+    expect(view.teams).toBe(24);
+    expect(view.field).toHaveLength(24);
+    const rounds = view.bracket.map((g) => g.round);
+    expect(rounds).toEqual([
+      ...Array(8).fill("First round"), ...Array(8).fill("Second round"),
+      ...Array(4).fill("Quarterfinal"), ...Array(2).fill("Semifinal"), "Final",
+    ]);
+    expect(view.bracket.slice(0, 16).every((g) => g.site === "At the higher seed")).toBe(true);
+    expect(view.bracket.slice(16).every((g) => g.site === "Neutral site")).toBe(true);
+    // Seeds 9-24 pair 9-24, 10-23, ... 16-17; seed 1 meets the 16-17 winner, seed 8 the 9-24 winner.
+    expect(view.bracket.slice(0, 8).map((g) => [g.a, g.b].map((x) => ("seed" in x ? x.seed : null)))).toEqual(
+      Array.from({ length: 8 }, (_, k) => [9 + k, 24 - k]));
+    const second = view.bracket.slice(8, 16);
+    expect(second.map((g) => ("seed" in g.a ? g.a.seed : null))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(second.map((g) => ("winnerOf" in g.b ? g.b.winnerOf : null))).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+    // Quarterfinals keep the bracket: 1/8 against 4/5 in one semifinal, 2/7 against 3/6 in the other.
+    const winnersOf = (g: number) => view.bracket[g];
+    const seedsUnder = (g: number): number[] => {
+      const game = winnersOf(g);
+      return [game.a, game.b].flatMap((x) => ("seed" in x ? [x.seed] : seedsUnder(x.winnerOf)));
+    };
+    expect(seedsUnder(20).filter((s) => s <= 8).sort((a, b) => a - b)).toEqual([1, 4, 5, 8]);
+    expect(seedsUnder(21).filter((s) => s <= 8).sort((a, b) => a - b)).toEqual([2, 3, 6, 7]);
+  });
+
+  it("Notre Dame's page names no automatic bid in 2027", () => {
+    const nd = id("Notre Dame");
+    const route = (s: Season) => independentOutlook(s, { iterations: 50, seed: SEED }).teams.find((t) => t.teamId === nd)!.route;
+    expect(route(season)).toBe("No conference to win: gets in at large");
+    expect(route(base)).toContain("top-12 finish");
+  });
+});

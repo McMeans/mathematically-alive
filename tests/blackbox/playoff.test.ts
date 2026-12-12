@@ -20,12 +20,13 @@ const ids = (season: Season, names: string[]) => names.map((n) => {
 const names = (season: Season, list: readonly number[]) => list.map((id) => season.teams.find((t) => t.id === id)!.name);
 
 describe("playoff formats", () => {
-  it("every season from 2014 to 2026 has a cited format, and other seasons are an error", () => {
-    for (let y = 2014; y <= 2026; y++) expect(playoffFormat(y).source.length).toBeGreaterThan(20);
+  it("every season from 2014 to 2031 has a cited format, and other seasons are an error", () => {
+    for (let y = 2014; y <= 2031; y++) expect(playoffFormat(y).source.length).toBeGreaterThan(20);
     expect(playoffFormat(2023).teams).toBe(4);
     expect(playoffFormat(2026).teams).toBe(12);
     expect(() => playoffFormat(2013)).toThrow("No playoff format for 2013");
-    expect(() => playoffFormat(2027)).toThrow("No playoff format for 2027");
+    expect(playoffFormat(2027).teams).toBe(24);
+    expect(() => playoffFormat(2032)).toThrow("No playoff format for 2032");
   });
 });
 
@@ -188,7 +189,7 @@ describe("national simulation: playoff field and bracket", () => {
   });
 
   it("a season with no playoff format gets no playoff, and isn't an error", () => {
-    const r = simulateNational({ ...national, year: 2027 }, { iterations: 20, seed: 7, conferences: [] });
+    const r = simulateNational({ ...national, year: 2032 }, { iterations: 20, seed: 7, conferences: [] });
     expect(r.playoff).toBe(false);
     expect(r.teams.every((t) => t.playoff === null)).toBe(true);
   });
