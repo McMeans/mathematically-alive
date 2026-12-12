@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { committeeRanking, decodeLabLocks, formatTitleOdds, seasonWords, labChanges, labTeamOdds, raceWords, seasonOutlook, teamPath, titleGameOutLine, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
+import { committeeRanking, decodeLabLocks, formatTitleOdds, labHeld, seasonWords, steadyLab, labChanges, labTeamOdds, raceWords, seasonOutlook, teamPath, titleGameOutLine, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
 
 // The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
 // byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
@@ -375,6 +375,16 @@ describe("wording a 2027 power race as winning the conference", () => {
     const mw = lab.conferences.find((c) => c.conference === "Mountain West")!;
     expect(mw.titleGame).toBe(true);
     expect(mw.final).not.toBeNull();
+  });
+
+  it("an estimate held steady keeps a 2027 power race worded as the title alone", () => {
+    const shown = seasonLab(season, { iterations: N, seed: SEED, conferences: [...POWER, "Mountain West"] });
+    const quick = seasonLab(season, { iterations: N, seed: SEED + 1, conferences: [...POWER, "Mountain West"] });
+    const steady = steadyLab(shown, quick, labHeld(shown, quick));
+    const sec = steady.conferences.find((c) => c.conference === "SEC")!;
+    for (const t of sec.teams) expect(t.text).toBe(`Title ${t.titleGameText}`);
+    const mw = steady.conferences.find((c) => c.conference === "Mountain West")!;
+    for (const t of mw.teams) expect(t.text).toBe(`Title game ${t.titleGameText} · champion ${t.championText}`);
   });
 
   it("a pinned power team's race odds are labeled as winning its conference", () => {

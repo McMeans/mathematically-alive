@@ -774,7 +774,7 @@ export function steadyLab<T extends LabShown>(shown: LabShown, quick: T, held: L
       const game = titleGame.has(t.teamId) ? p : t;
       const title = champion.has(t.teamId) ? p : t;
       return { ...t, titleGame: game.titleGame, titleGameText: game.titleGameText, champion: title.champion, championText: title.championText,
-        text: `Title game ${game.titleGameText} · champion ${title.championText}` };
+        text: c.titleGame ? `Title game ${game.titleGameText} · champion ${title.championText}` : `Title ${game.titleGameText}` };
     }).sort((a, b) => b.titleGame - a.titleGame || b.champion - a.champion || a.teamId - b.teamId);
     const lead = teams.slice(0, 2).map((t) => t.teamId).sort((x, y) => x - y).join("|");
     const final = c.final && !c.final.exact && was?.final && !was.final.exact && was.final.key === lead ? was.final : c.final;
