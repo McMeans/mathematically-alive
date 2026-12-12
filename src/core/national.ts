@@ -100,7 +100,7 @@ export type NationalPlayoff = {
   bye: number;
   /** seeds[s - 1]: the share of seasons it is seed s. */
   seeds: number[];
-  /** Plays in a second-round game (a bye or a first-round win); null but in a 24-team format. */
+  /** Plays in a second-round game (a bye or a first-round win); null except in a 24-team format. */
   secondRound: number | null;
   /** Plays in a quarterfinal (in a 12-team format, a bye or a first-round win); null in a four-team format. */
   quarterfinal: number | null;

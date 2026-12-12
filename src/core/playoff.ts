@@ -161,9 +161,9 @@ export function playoffField(season: Season, ranking: readonly number[], champio
  * The bracket as games over seed slots (0 is seed 1). Each game is [a, b, home]: a and b are a seed slot or, when
  * written as ~g, the winner of game g; home is true when `a` (the higher seed) hosts. The last game is the final.
  * 24 teams: first round 9-24, 10-23, ... 16-17 at the higher seed; second round at seeds 1-8 against the winners (1
- * meets 16/17, 2 meets 15/18, ... 8 meets 9/24); quarterfinals at neutral sites, 1/16/17/8/9/24 against
- * 4/13/20/5/12/21 and 2/15/18/7/10/23 against 3/14/19/6/11/22; then semifinals and the final in that bracket, no
- * reseeding (the CFP hasn't published its bracket: this is the standard one). 12 teams: first round 5-12, 6-11,
+ * meets 16/17, 2 meets 15/18, ... 8 meets 9/24); quarterfinals at neutral sites, 1 against 8, 4 against 5, 2 against
+ * 7 and 3 against 6 (each with its second-round opponent's branch); semifinals 1/8 against 4/5 and 2/7 against 3/6,
+ * then the final; no reseeding (the CFP hasn't published its bracket: this is the standard one). 12 teams: first round 5-12, 6-11,
  * 7-10, 8-9 at the higher seed; quarterfinals at neutral sites with 1-4 against the winners (1 meets 8/9, 2 meets
  * 7/10, 3 meets 6/11, 4 meets 5/12); semifinals 1/8/9 bracket against 4/5/12, 2 against 3; no reseeding. 4 teams:
  * 1 vs 4, 2 vs 3, then the final, all neutral.
