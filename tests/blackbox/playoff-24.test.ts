@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { committeeRanking, explore, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
+import { committeeRanking, decodeLabLocks, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
 
 // The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
 // byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
@@ -214,6 +214,23 @@ describe("national simulation with 24 teams and no power title games", { timeout
       expect(teams.reduce((s, t) => s + (t.titleGame ?? 0), 0)).toBeCloseTo(2, 6);
       expect(teams.reduce((s, t) => s + (t.champion ?? 0), 0)).toBeCloseTo(1, 6);
     }
+  });
+
+  it("a Lab link's title pick for a power conference with no title game is dropped, not run", () => {
+    const sec = season.teams.find((t) => t.conference === "SEC")!.id;
+    expect(decodeTitlePick(season, `SEC~${sec}`)).toEqual({});
+    const decoded = decodeLabLocks(season, encodeLabLocks(season, { titles: { SEC: sec } }));
+    expect(decoded.locks.titles).toEqual({});
+    expect(decoded.dropped).toBe(1);
+    // Handed to the Lab directly, the pick is ignored rather than locking a game that isn't played.
+    const lab = seasonLab(season, { iterations: 50, seed: SEED, conferences: POWER, locks: { games: {}, titles: { SEC: sec }, bracket: {} } });
+    expect(lab.picks).toBe(0);
+  });
+
+  it("filling the rest picks no title game for a power conference that plays none", () => {
+    const filled = fillLabLocks(season, {}, "favorites", POWER);
+    expect(filled.titles).toEqual({});
+    expect(Object.keys(filled.games).length).toBeGreaterThan(0);
   });
 
   it("Notre Dame's page names no automatic bid in 2027", () => {

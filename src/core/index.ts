@@ -44,7 +44,7 @@ export type { LiveRanked, LiveRanking, LiveRankingOptions } from "./live";
 export { simulateNational } from "./national";
 export type { NationalOptions, NationalPlayoff, NationalResult, NationalSeason, NationalTeam } from "./national";
 export { announcedField, playoffField, playoffFormat } from "./playoff";
-export type { AnnouncedField, PlayoffFormat, PlayoffRun } from "./playoff";
+export type { AnnouncedField, BracketRound, FieldSize, PlayoffFormat, PlayoffRun } from "./playoff";
 export { nationalView, playoffSignals, simulateBracket } from "./view";
 export { INDEPENDENTS, exploreIndependent, independentOutlook } from "./independent";
 export type { IndependentExploration, IndependentGame, IndependentOptions, IndependentOutlook } from "./independent";
