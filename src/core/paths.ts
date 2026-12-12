@@ -335,11 +335,11 @@ export function formatChampion(o: Pick<TeamOutlook, "champion" | "status" | "tit
 /**
  * One line for a team that is proven out of its conference title game, to stand over its games in place of an "Out"
  * on every result: "Out of the Big Ten title game. Playoff odds only." Null while the team can still play in it, and
- * once it has played it.
+ * once it has played it. With no title game that season (`playsTitleGame`): "Can't win the SEC. Playoff odds only."
  */
-export function titleGameOutLine(conference: string, o: Pick<TeamOutlook, "status" | "titleResult">, year?: number): string | null {
+export function titleGameOutLine(conference: string, o: Pick<TeamOutlook, "status" | "titleResult">, year: number): string | null {
   if (o.status !== "eliminated" || o.titleResult) return null;
-  if (year !== undefined && !playsTitleGame(conference, year)) return `Can't win the ${conferenceName(conference)}. Playoff odds only.`;
+  if (!playsTitleGame(conference, year)) return `Can't win the ${conferenceName(conference)}. Playoff odds only.`;
   return `Out of the ${conferenceName(conference)} title game. Playoff odds only.`;
 }
 

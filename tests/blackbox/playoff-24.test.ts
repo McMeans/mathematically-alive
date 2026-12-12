@@ -362,7 +362,6 @@ describe("wording a 2027 power race as winning the conference", () => {
   it("a team that can't finish first is out of the race, in words that name the conference", () => {
     expect(titleGameOutLine("SEC", { status: "eliminated", titleResult: null }, 2027)).toBe("Can't win the SEC. Playoff odds only.");
     expect(titleGameOutLine("SEC", { status: "eliminated", titleResult: null }, 2026)).toBe("Out of the SEC title game. Playoff odds only.");
-    expect(titleGameOutLine("SEC", { status: "eliminated", titleResult: null })).toBe("Out of the SEC title game. Playoff odds only.");
   });
 
   it("the Lab races a power conference for first place: one number each, no title game to pick", () => {
