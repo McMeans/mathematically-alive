@@ -413,7 +413,7 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
           <div className="hidden items-center gap-5 border-t border-board-line bg-board-deep px-6 py-1.5 md:flex">
             <span className="cond flex items-center gap-1.5 text-lg font-extrabold text-white"><span className="text-lamp">{PIN_ICON}</span><TeamLogo id={focus} /> {name(focus)}</span>
             <PinOdds label="Playoff" before={before.playoffText} after={now.playoffText} up={(now.playoff ?? 0) > (before.playoff ?? 0)} />
-            {now.titleGame !== null && <PinOdds label="Title game" before={before.titleGameText} after={now.titleGameText} up={(now.titleGame ?? 0) > (before.titleGame ?? 0)} />}
+            {now.titleGame !== null && <PinOdds label={now.raceLabel} before={before.titleGameText} after={now.titleGameText} up={(now.titleGame ?? 0) > (before.titleGame ?? 0)} />}
             <span className="flex-1" />
             <Link href={teamPage} className="inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-semibold text-board-text hover:text-white lg:min-h-0">{name(focus)}’s page <span className="text-lamp">→</span></Link>
             <button type="button" onClick={unpin} aria-label={`Unpin ${name(focus)}`} className="flex h-11 w-11 items-center justify-center rounded-[3px] text-board-muted lg:h-[30px] lg:w-[30px] hover:bg-white/[0.07] hover:text-white">
@@ -431,7 +431,8 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
         </div>
       </header>
 
-      <div className={`grid flex-1 grid-cols-[minmax(0,1fr)] lg:tall:min-h-0 lg:tall:grid-cols-[minmax(320px,380px)_minmax(0,1fr)_300px] ${focus !== null ? "pb-24 md:pb-0" : ""}`}>
+      {/* A 24-team bracket's five rounds need a wider field pane: from xl it takes the room from the games pane. */}
+      <div className={`grid flex-1 grid-cols-[minmax(0,1fr)] lg:tall:min-h-0 lg:tall:grid-cols-[minmax(320px,380px)_minmax(0,1fr)_300px] ${fieldView === "bracket" && (view.playoff?.field.length ?? 0) > 12 ? "xl:tall:grid-cols-[minmax(460px,520px)_minmax(0,1fr)_300px]" : ""} ${focus !== null ? "pb-24 md:pb-0" : ""}`}>
         <section aria-labelledby="field-h" className={`scroll-thin motion-safe:animate-rise bg-paper p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto lg:tall:border-r lg:tall:border-rule ${tab === "field" ? "" : "hidden"}`}>
           <Field view={view} ranks={ranks} fieldView={fieldView} setFieldView={setFieldView} name={name} abbr={(id) => abbrs[id] ?? name(id)} focus={focus} focusOdds={now}
             picked={bracketPicks} onPick={(g, w) => view.playoff && pickBracket(view.playoff.bracket, g, w)} onResetBracket={resetBracket} onSimulateBracket={simulateBracket} />
@@ -485,12 +486,12 @@ function Dock({ team, name, abbr, before, now, teamPage, onUnpin }: { team: numb
         <TeamLogo id={team} size="24px" />
         <span className="cond text-lg font-extrabold">{abbr}</span>
         <DockNum label="Playoff" value={now.playoffText} delta={dp} />
-        {now.titleGame !== null && <DockNum label="Title game" value={now.titleGameText} delta={dt} />}
+        {now.titleGame !== null && <DockNum label={now.raceLabel} value={now.titleGameText} delta={dt} />}
         <svg viewBox="0 0 16 16" aria-hidden className={`ml-auto h-[18px] w-[18px] text-board-muted transition-transform ${open ? "" : "rotate-180"}`}><path d="M4 10l4-4 4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
         <div className="border-t border-board-line px-3 pb-3 motion-safe:animate-rise">
-          <p className="my-2.5 text-[13px] text-board-text">{name} before your picks: playoff {before.playoffText}{before.titleGame !== null && `, title game ${before.titleGameText}`}.</p>
+          <p className="my-2.5 text-[13px] text-board-text">{name} before your picks: playoff {before.playoffText}{before.titleGame !== null && `, ${before.raceLabel === "Title game" ? "title game" : before.raceLabel} ${before.titleGameText}`}.</p>
           <div className="flex gap-2">
             <Link href={teamPage} className="cond flex h-11 flex-1 items-center justify-center rounded-[3px] border border-board-line text-base font-bold tracking-[0.04em]">{name}’s page <span className="ml-1.5 text-lamp">→</span></Link>
             <button type="button" onClick={onUnpin} className="cond h-11 flex-1 rounded-[3px] border border-board-line text-base font-bold tracking-[0.04em]">Unpin</button>
@@ -577,6 +578,8 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
   focus: number | null; focusOdds: LabTeamOdds | null; picked: Record<number, number>; onPick: (gameIndex: number, winner: number) => void; onResetBracket: () => void; onSimulateBracket: () => void;
 }) {
   const p = view.playoff;
+  // Seeds that skip the first round: the top 8 of 24, the top 4 of 12.
+  const byes = (p?.field.length ?? 0) > 12 ? 8 : 4;
   const pct = (id: number) => view.fieldTexts[id] ?? "—";
   const inField = new Set(p?.field.map((s) => s.teamId) ?? []);
   const onBubble = new Set(p?.bubble.map((b) => b.teamId) ?? []);
@@ -613,8 +616,8 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
             <p className="cond flex justify-between px-3.5 pb-1 pt-1.5 text-xs font-bold tracking-[0.08em] text-board-muted">Byes<span>Chance in</span></p>
             {p.field.map((s, k) => (
               <div key={s.teamId}>
-                {k === 4 && <><div className="mx-3.5 my-1.5 h-px bg-board-line" /><p className="cond px-3.5 pb-1 text-xs font-bold tracking-[0.08em] text-board-muted">First round</p></>}
-                <FieldRow flip={`t${s.teamId}`} seed={s.seed} lit={k < 4} id={s.teamId} rank={ranks[s.teamId]} name={name(s.teamId)} record={view.records[s.teamId]} odds={pct(s.teamId)} me={s.teamId === focus} bid={s.tag} />
+                {k === byes && <><div className="mx-3.5 my-1.5 h-px bg-board-line" /><p className="cond px-3.5 pb-1 text-xs font-bold tracking-[0.08em] text-board-muted">First round</p></>}
+                <FieldRow flip={`t${s.teamId}`} seed={s.seed} lit={k < byes} id={s.teamId} rank={ranks[s.teamId]} name={name(s.teamId)} record={view.records[s.teamId]} odds={pct(s.teamId)} me={s.teamId === focus} bid={s.tag} />
               </div>
             ))}
           </div>
@@ -699,6 +702,9 @@ function FieldRow({ flip, seed, lit, id, rank, name, record, odds, me, tag, tone
   );
 }
 
+/** Round headings where five rounds share the pane (24 teams). */
+const SHORT_ROUND: Record<BracketGame["round"], string> = { "First round": "Round 1", "Second round": "Round 2", Quarterfinal: "Quarters", Semifinal: "Semis", Final: "Final" };
+
 /**
  * The bracket, a column per round, each game level with the games that feed it: a first-round game beside the
  * quarterfinal its winner plays in, a semifinal centred on its two quarterfinals. Any known team can be picked to win,
@@ -757,7 +763,7 @@ function Bracket({ games, picked, abbr, name, onPick, onReset, onSimulate }: {
   return (
     <div className="scroll-thin -mx-1 overflow-x-auto rounded bg-board-deep p-2">
       <div className="grid gap-x-1.5 gap-y-2.5" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(4.25rem, 1fr))`, gridTemplateRows: `auto repeat(${rows}, auto)` }}>
-        {rounds.map((r, c) => <p key={r} className="cond truncate text-[11px] font-bold tracking-[0.06em] text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{r}</p>)}
+        {rounds.map((r, c) => <p key={r} title={r} className="cond truncate text-[11px] font-bold tracking-[0.06em] text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{rounds.length > 4 ? SHORT_ROUND[r] : r}</p>)}
         {games.map((g) => {
           const at = place.get(g.index)!;
           const a = known(g.a), b = known(g.b);
@@ -885,7 +891,7 @@ function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle
         {chips.map((c) => <Chip key={c} on={!pinned && conf === c} onClick={() => { setConf(c); setMine(false); }}>{c}</Chip>)}
       </div>
       {scope === "all" && !pinned && <p className="mt-2 flex items-center gap-2 text-[13px] text-ink-muted"><span className="h-3.5 w-[18px] shrink-0 rounded-[3px] border-2 border-lamp" />Amber outline: a big game, one that moves the field most before your picks</p>}
-      {pinned && <p className="mt-2 text-[13px] text-ink-muted">{name(focus!)}&rsquo;s games left, and its conference title game.</p>}
+      {pinned && <p className="mt-2 text-[13px] text-ink-muted">{name(focus!)}&rsquo;s games left{finals.length > 0 ? ", and its conference title game" : ""}.</p>}
       {shown.length === 0 && finals.length === 0 && <p className="mt-3 text-sm text-ink-muted">{scope === "big" && bigCount === 0 ? "No open game moves the field much." : "No games left for this filter."}</p>}
       <div key={`${scope}|${conf}|${pinned}`} className="motion-safe:animate-rise">
       {[...weeks].map(([week, w]) => (
@@ -980,7 +986,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
   return (
     <>
       <PaneHeading id="races-h">Conference races</PaneHeading>
-      <p className="-mt-1 mb-3 text-[13px] text-ink-muted">Title-game odds. Tap for standings.</p>
+      <p className="-mt-1 mb-3 text-[13px] text-ink-muted">{conferences.every((c) => c.titleGame) ? "Title-game odds" : conferences.some((c) => c.titleGame) ? "Title-game odds, or odds to win the league where there\u2019s no title game" : "Odds to win the league"}. Tap for standings.</p>
       <div className="flex flex-col gap-2">
         {conferences.map((c) => {
           const isOpen = open.has(c.conference);
@@ -1009,7 +1015,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
                 <div className="border-t border-board-line px-3 pb-2.5 pt-1.5 text-sm motion-safe:animate-rise">
                   {c.matchup && <p className="mb-1.5 text-[13px] text-board-muted">{c.matchup.text}</p>}
                   <table className="w-full border-collapse">
-                    <thead><tr className="text-left text-[11px] text-board-muted"><th className="font-semibold">Team</th><th className="text-right font-semibold">Title game</th><th className="text-right font-semibold">Wins it</th></tr></thead>
+                    <thead><tr className="text-left text-[11px] text-board-muted"><th className="font-semibold">Team</th>{c.titleGame ? <><th className="text-right font-semibold">Title game</th><th className="text-right font-semibold">Wins it</th></> : <th className="text-right font-semibold">Wins it</th>}</tr></thead>
                     <tbody>
                       {c.standings.map((s) => {
                         const t = odds.get(s.teamId);
@@ -1019,7 +1025,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
                               {paged.has(s.teamId) ? <Link href={`/team/${s.teamId}`} className="font-semibold text-white hover:underline">{name(s.teamId)}</Link> : <span className="font-semibold text-white">{name(s.teamId)}</span>}
                               <i className="block text-xs not-italic text-board-muted">{s.text}</i>
                             </td>
-                            <td className="text-right">{t ? t.titleGameText : "—"}</td>
+                            {c.titleGame && <td className="text-right">{t ? t.titleGameText : "—"}</td>}
                             <td className="text-right">{t ? t.championText : "—"}</td>
                           </tr>
                         );

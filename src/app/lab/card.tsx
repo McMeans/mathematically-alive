@@ -34,19 +34,23 @@ async function bracketImage(card: LabCard, through: string): Promise<ImageRespon
     Promise.all([...winners].map(async (id) => [id, await logoData(id, false)] as const)).then((x) => new Map(x)),
   ]);
   const cols = columns(b.games);
+  // A 24-team bracket has eight games in each of its first two rounds: smaller slots so all sixteen rows fit.
+  const z = cols.some((c) => c.length > 4)
+    ? { h: 21, pad: "0 7px", gap: 6, seed: 13, seedW: 18, logo: 16, abbr: 16, pair: 1 }
+    : { h: 34, pad: "0 10px", gap: 8, seed: 18, seedW: 22, logo: 24, abbr: 22, pair: 4 };
   const slot = (s: LabCardSlot | null, g: LabCardGame) => {
     const on = s !== null && g.winner === s.teamId;
     const off = s !== null && g.winner !== null && !on;
     const src = s && (on ? light.get(s.teamId) : dark.get(s.teamId));
     return (
       <div style={{
-        display: "flex", alignItems: "center", gap: 8, height: 34, padding: "0 10px", borderRadius: 3,
+        display: "flex", alignItems: "center", gap: z.gap, height: z.h, padding: z.pad, borderRadius: 3,
         background: on ? LAMP : s ? DEEP : "transparent", border: s ? "none" : `1px dashed ${LINE}`, opacity: off ? 0.45 : 1,
       }}>
-        {s && <div style={{ display: "flex", width: 22, justifyContent: "center", fontSize: 18, fontWeight: 700, color: on ? INK : MUTED }}>{s.seed}</div>}
+        {s && <div style={{ display: "flex", width: z.seedW, justifyContent: "center", fontSize: z.seed, fontWeight: 700, color: on ? INK : MUTED }}>{s.seed}</div>}
         {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse draws plain img only */}
-        {s && (src ? <img src={src} width={24} height={24} alt="" /> : <div style={{ display: "flex", width: 24 }} />)}
-        {s && <div style={{ display: "flex", fontSize: 22, fontWeight: 700, color: on ? INK : "#FFFFFF", textTransform: "uppercase", whiteSpace: "nowrap" }}>{s.abbr}</div>}
+        {s && (src ? <img src={src} width={z.logo} height={z.logo} alt="" /> : <div style={{ display: "flex", width: z.logo }} />)}
+        {s && <div style={{ display: "flex", fontSize: z.abbr, fontWeight: 700, color: on ? INK : "#FFFFFF", textTransform: "uppercase", whiteSpace: "nowrap" }}>{s.abbr}</div>}
       </div>
     );
   };
@@ -65,7 +69,7 @@ async function bracketImage(card: LabCard, through: string): Promise<ImageRespon
               <div style={{ display: "flex", fontSize: 16, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>{games[0].round}</div>
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-around", flex: 1 }}>
                 {games.map((g) => (
-                  <div key={g.index} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div key={g.index} style={{ display: "flex", flexDirection: "column", gap: z.pair }}>
                     {slot(g.a, g)}
                     {slot(g.b, g)}
                   </div>

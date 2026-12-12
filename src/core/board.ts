@@ -3,8 +3,8 @@
 // simulation and the national run over the same seasons. All wording the page shows is here.
 import { isGroupOfSix, projectedField } from "./projected";
 import type { NationalResult } from "./national";
-import { conferenceName, formatOdds, formatRecord, formatSideOdds, formatTitleOdds, shownChange, winsLabel, type PathStatus } from "./paths";
-import { powerConferences } from "./committee";
+import { conferenceName, conferenceShort, formatOdds, formatRecord, formatSideOdds, formatTitleOdds, shownChange, winsLabel, type PathStatus } from "./paths";
+import { playsTitleGame, powerConferences } from "./committee";
 import { byeCount, playoffFormat } from "./playoff";
 import { teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, type SimResult } from "./sim";
@@ -305,6 +305,8 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
   const abbreviation = (id: number) => season.teams.find((t) => t.id === id)?.abbreviation ?? null;
   const me = name(teamId);
   const titled = conference !== null && national.conferences.includes(conference);
+  // A conference with no title game (the power conferences from 2027) races for first place: no matchup, no game.
+  const hasGame = titled && playsTitleGame(conference!, season.year);
   const unplayed = season.games.map((g, index) => ({ g, index })).filter(({ g }) => !g.completed && !g.titleGame);
   const own = unplayed.filter(({ g }) => g.homeId === teamId || g.awayId === teamId);
   const others = unplayed.filter(({ g }) => g.homeId !== teamId && g.awayId !== teamId);
@@ -355,7 +357,7 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
     if (s.field?.includes(teamId)) inField[it] = 1;
     if (!titled) return;
     const [a, b] = s.titleGame(conference!);
-    if (a === teamId || b === teamId) inTitle[it] = 1;
+    if (a === teamId || (hasGame && b === teamId)) inTitle[it] = 1;
     const c = s.champion(conference!);
     champOf[it] = c;
     if (c === teamId) champ[it] = 1;
@@ -365,7 +367,7 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
   });
 
   const show = (p: number) => formatSideOdds(p, "alive");
-  const showTitle = (p: number) => formatTitleOdds(p, titleStatus);
+  const showTitle = (p: number) => formatTitleOdds(p, titleStatus, !titled || hasGame);
   const base = teamRecord(season, teamId);
   const most = own.length;
 
@@ -411,7 +413,8 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
       if (champ[it]) { won++; wonIn += inField[it]; } else atLarge += inField[it];
     }
     const champText = won === 0 || wonIn / won >= 0.995 ? "The champion gets a spot." : `The champion gets in ${formatOdds(wonIn / won)} of the time.`;
-    ways.push({ label: `Win the ${conferenceName(conference!)}`, odds: won / n, oddsText: show(won / n), text: champText });
+    // With no title game, first place is the title, so a proven first place reads "Won" (and proven out "Out").
+    ways.push({ label: `Win the ${conferenceName(conference!)}`, odds: won / n, oddsText: hasGame ? show(won / n) : showTitle(won / n), text: champText });
     if (atLarge > 0) {
       // Where the at-large seasons come from: the record most of them finish with.
       const at = byWins.map((r, w) => ({ w, k: r.atLarge })).filter((x) => x.k > 0).sort((x, y) => y.k - x.k || y.w - x.w);
@@ -476,7 +479,7 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
 
   // The title game: the likeliest matchup, and the team's odds in it when it's one of the two.
   let titleWeek: TitleWeek | null = null;
-  if (titled && pairs.size > 0) {
+  if (hasGame && pairs.size > 0) {
     const [key] = [...pairs].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
     const share = (id: number) => national.teams.find((t) => t.teamId === id)?.titleGame ?? 0;
     const [x, y] = key.split("|").map(Number);
@@ -556,7 +559,7 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
       opp.set(o, (opp.get(o) ?? 0) + 1);
       if (champ[it]) { won++; wonIn += inField[it]; }
     }
-    const ends = titled && played >= MIN_MATCHUP;
+    const ends = hasGame && played >= MIN_MATCHUP;
     if (ends) {
       const rival = [...opp].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0];
       const F = autoBid ? 1 : won >= MIN_MATCHUP ? wonIn / won : null;
@@ -571,10 +574,11 @@ export function teamBoard(season: Season, sim: SimResult, national: NationalResu
     // The champion's playoff spot: automatic in a power conference; a Group of Six champion still has to be the top one.
     const g6Bid = ends && format.autoBids === "power4G6" && isGroupOfSix(season, teamId);
     bestShot = {
-      title: ends ? `Way to win the ${conf}` : titled ? `Way into the ${conf} title game` : "Way in",
-      sub: `The likeliest results that put ${me} ${ends ? "in the title game, then the title game" : "in it"}. Each row adds to the rows above.`,
+      // With no title game, first place is the title: the way in is the way to win the conference.
+      title: ends || (titled && !hasGame) ? `Way to win the ${conf}` : titled ? `Way into the ${conf} title game` : "Way in",
+      sub: `The likeliest results that put ${me} ${ends ? "in the title game, then the title game" : titled && !hasGame ? `first in the ${conf}` : "in it"}. Each row adds to the rows above.`,
       headline: likeliest!.summary,
-      columns: ["After", "Title game", "Playoff"],
+      columns: ["After", titled && !hasGame ? `Win ${conferenceShort(conference!)}` : "Title game", "Playoff"],
       steps,
       // A way that leaves a ranking tiebreak to chance says so: it's why the title-game odds stop short of In.
       note: [likeliest!.note ?? "", `All of it happens ${often}.`, autoBid ? "The champion gets a playoff spot." : g6Bid ? "The champion still has to be the top Group of Six team." : ""].filter(Boolean).join(" "),

@@ -1,10 +1,10 @@
 // Server-side season data and the base (no what-if) computation, shared by pages.
-import { INDEPENDENTS, explore, exploreIndependent, independentOutlook, pathTree, seasonFromWeek, seasonLab, seasonOutlook, simulateNational, simulateSeason, type Season, type TeamOutlook } from "@/core";
-import data from "./data/season.json";
+import { INDEPENDENTS, explore, exploreIndependent, independentOutlook, pathTree, seasonFromWeek, seasonLab, seasonOutlook, simulateNational, simulateSeason, type TeamOutlook } from "@/core";
+import { seasonData } from "./seasonData";
 
 import { ITERATIONS, LAB_FROM_WEEK, SEED, SUPPORTED_CONFERENCES } from "./config";
 
-export const season = data as Season;
+export const season = seasonData;
 
 // The base (no what-if) season and national run, once per build process: every page copies its title races from it.
 const baseSim = simulateSeason(season, { iterations: ITERATIONS, seed: SEED });

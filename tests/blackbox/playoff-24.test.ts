@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { committeeRanking, decodeLabLocks, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
+import { committeeRanking, decodeLabLocks, formatTitleOdds, labHeld, seasonWords, steadyLab, labChanges, labTeamOdds, raceWords, seasonOutlook, teamPath, titleGameOutLine, decodeTitlePick, encodeLabLocks, explore, fillLabLocks, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
 
 // The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
 // byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
@@ -97,7 +97,8 @@ describe("national simulation with 24 teams and no power title games", { timeout
     });
     for (const c of POWER) {
       const members = run.teams.filter((t) => t.conference === c);
-      expect(members.every((t) => t.titleGame === null)).toBe(true);
+      // The race is for first place, so reaching it and winning the conference are the same share.
+      for (const t of members) expect(t.titleGame).toBe(t.champion);
       expect(members.reduce((sum, t) => sum + t.champion!, 0)).toBeCloseTo(1, 9);
     }
   });
@@ -142,14 +143,30 @@ describe("national simulation with 24 teams and no power title games", { timeout
       .toThrow("SEC plays no title game in 2027, so it can't be locked");
   });
 
-  it("a power team's own games carry no title-game odds; its playoff odds either way still come", () => {
+  it("a power team's own games carry its odds of first place either way, and its playoff odds", () => {
     const team = id("Georgia");
-    const r = simulateNational(season, { iterations: 100, seed: SEED, conferences: POWER, teamId: team });
+    const r = simulateNational(season, { iterations: 300, seed: SEED, conferences: POWER, teamId: team });
     expect(r.games.length).toBeGreaterThan(0);
     for (const g of r.games) {
-      expect(g.titleIfWin).toBeNull();
-      expect(g.titleIfLose).toBeNull();
+      expect(g.titleIfWin!).toBeGreaterThanOrEqual(g.titleIfLose!);
       expect(g.fieldIfWin).toBeGreaterThanOrEqual(g.fieldIfLose);
+    }
+    // Picking one of its games shows the same first-place odds as the run with that game locked.
+    const g = r.games[0];
+    const game = season.games.find((x) => x.id === g.gameId)!;
+    const locked = simulateNational(season, { iterations: 300, seed: SEED, conferences: POWER, locks: { [g.gameId]: team } });
+    expect(locked.teams.find((t) => t.teamId === team)!.titleGame).toBeCloseTo(g.titleIfWin!, 9);
+    expect([game.homeId, game.awayId]).toContain(team);
+  });
+
+  it("the conference outlook, its paths and its proofs race for first place alone", () => {
+    const outlook = seasonOutlook(season, { conference: "SEC", iterations: 300, seed: SEED, reuse: undefined }).teams;
+    // One spot: the shares add up to one team a season, as champion shares do.
+    expect(outlook.reduce((sum, t) => sum + t.titleGame, 0)).toBeCloseTo(1, 9);
+    for (const t of outlook) {
+      expect(t.titleGame).toBeCloseTo(t.champion, 9);
+      if (t.status === "eliminated") expect(t.titleGame).toBe(0);
+      if (t.status === "clinched") expect(t.titleGame).toBe(1);
     }
   });
 
@@ -233,6 +250,41 @@ describe("national simulation with 24 teams and no power title games", { timeout
     expect(Object.keys(filled.games).length).toBeGreaterThan(0);
   });
 
+  it("with every SEC game picked, the 2026 title-game pair both clinch; in 2027 only the first does, and the second is out", () => {
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const locks = Object.fromEntries(Object.entries(fillLabLocks(season, {}, "favorites", POWER).games)
+      .filter(([gid]) => { const g = season.games.find((x) => x.id === Number(gid))!; return sec.has(g.homeId) && sec.has(g.awayId); }));
+    const status = (year: number) => new Map(seasonOutlook({ ...season, year }, { conference: "SEC", iterations: 300, seed: SEED, locks }).teams.map((t) => [t.teamId, t]));
+    const was = status(2026), now = status(2027);
+    const pair = [...was.values()].filter((t) => t.status === "clinched").map((t) => t.teamId);
+    expect(pair).toHaveLength(2);
+    const first = pair.find((id) => now.get(id)!.status === "clinched")!;
+    const second = pair.find((id) => id !== first)!;
+    expect(now.get(first)!.titleGame).toBe(1);
+    expect(now.get(second)!.status).toBe("eliminated");
+    expect(now.get(second)!.titleGame).toBe(0);
+    expect([...now.values()].filter((t) => t.status === "clinched")).toHaveLength(1);
+  });
+
+  it("a title game left in 2027 data crowns no one: first place in the final standings wins the SEC", () => {
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const picks = fillLabLocks(season, {}, "favorites", POWER).games;
+    // Every SEC game final, then a title game in the data between the two teams 2026 rules would have sent to it.
+    const games = season.games.map((g) => sec.has(g.homeId) && sec.has(g.awayId) && !g.completed
+      ? { ...g, completed: true, homePoints: picks[g.id] === g.homeId ? 30 : 20, awayPoints: picks[g.id] === g.homeId ? 20 : 30 } : g);
+    const final = (y: number) => new Map(seasonOutlook({ ...season, year: y, games }, { conference: "SEC", iterations: 100, seed: SEED }).teams.map((t) => [t.teamId, t]));
+    const pair = [...final(2026).values()].filter((t) => t.status === "clinched").map((t) => t.teamId);
+    const [first] = [...final(2027).values()].filter((t) => t.status === "clinched").map((t) => t.teamId);
+    const second = pair.find((t) => t !== first)!;
+    const last = Math.max(...games.map((g) => g.week));
+    const title = { ...games[0], id: 999_001, week: last + 1, start: "2027-12-05T20:00:00Z", neutralSite: true, conferenceGame: false, homeId: second, awayId: first,
+      homePoints: 31, awayPoints: 10, completed: true, spread: null, titleGame: true };
+    const outlook = new Map(seasonOutlook({ ...season, year: 2027, games: [...games, title] }, { conference: "SEC", iterations: 100, seed: SEED }).teams.map((t) => [t.teamId, t]));
+    expect(outlook.get(first)!.status).toBe("clinched");
+    expect(outlook.get(second)!.status).toBe("eliminated");
+    expect([...outlook.values()].filter((t) => t.status === "clinched")).toHaveLength(1);
+  });
+
   it("Notre Dame's page names no automatic bid in 2027", () => {
     const nd = id("Notre Dame");
     const route = (s: Season) => independentOutlook(s, { iterations: 50, seed: SEED }).teams.find((t) => t.teamId === nd)!.route;
@@ -240,3 +292,146 @@ describe("national simulation with 24 teams and no power title games", { timeout
     expect(route(base)).toContain("top-12 finish");
   });
 });
+
+describe("wording a 2027 power race as winning the conference", () => {
+  const georgia = id("Georgia");
+
+  it("names the race: a title game where one is played, the title itself where none is", () => {
+    expect(raceWords("SEC", 2026)).toMatchObject({ titleGame: true, label: "SEC title game", short: "Title game", makes: "makes the SEC title game" });
+    expect(raceWords("SEC", 2027)).toEqual({
+      titleGame: false, label: "Win SEC", short: "Win SEC", odds: "SEC title odds", oddsHeading: "Title odds",
+      makes: "wins the SEC", make: "win the SEC", making: "winning the SEC", isIn: "wins the SEC",
+    });
+    // The Group of Six conferences keep their title games.
+    expect(raceWords("Mountain West", 2027).titleGame).toBe(true);
+  });
+
+  it("a team that has clinched first place has won the conference: \"Won\", where a title-game team reads \"In\"", () => {
+    expect(formatTitleOdds(1, "clinched")).toBe("In");
+    expect(formatTitleOdds(1, "clinched", false)).toBe("Won");
+    expect(formatTitleOdds(0, "eliminated", false)).toBe("Out");
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const locks = Object.fromEntries(Object.entries(fillLabLocks(season, {}, "favorites", POWER).games)
+      .filter(([gid]) => { const g = season.games.find((x) => x.id === Number(gid))!; return sec.has(g.homeId) && sec.has(g.awayId); }));
+    const first = seasonOutlook(season, { conference: "SEC", iterations: 100, seed: SEED, locks }).teams.find((t) => t.status === "clinched")!.teamId;
+    const r = explore(season, { conference: "SEC", teamId: first, iterations: 100, seed: SEED, locks } as Parameters<typeof explore>[1]);
+    const shown = r.board!.records.map((x) => x.titleGameText);
+    expect(shown).toContain("Won");
+    expect(shown).not.toContain("In");
+    expect(r.board!.ways.find((w) => w.label === "Win the SEC")!.oddsText).toBe("Won");
+    const picked = r.tree.weeks.flatMap((w) => w.games).filter((g) => locks[g.gameId] !== undefined);
+    expect(picked.length).toBeGreaterThan(0);
+    for (const g of picked) expect([g.ifHome, g.ifAway]).toContain("Won");
+  });
+
+  it("the site's own wording follows the season: title games and a 12-team field in 2026, first place and 24 teams in 2027", () => {
+    const was = seasonWords(2026), now = seasonWords(2027);
+    expect(was.goal).toBe("reach its conference title game and the College Football Playoff");
+    expect(was.best).toBe("the best title-game odds");
+    expect(was.field).toBe("The field follows the 2026 format, 12 teams: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked Group of Six team, Notre Dame when it ranks in the top 12, then 7 at-large teams by ranking.");
+    expect(was.settled).not.toContain("Won");
+    expect(now.goal).toContain("win its conference");
+    expect(now.best).toBe("the best odds in its conference race");
+    expect(now.races).toContain("first place is champion");
+    expect(now.settled).toContain("only say Won when the team finishes first whatever happens");
+    expect(now.field).toBe("The field follows the 2027 format, 24 teams: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked Group of Six team, Notre Dame only at large, then 19 at-large teams by ranking. The top eight seeds get byes.");
+    expect(seasonWords(2025).field).toBe("The field follows the 2025 format, 12 teams.");
+  });
+
+  it("a power team's path is about winning the conference, never a title game", () => {
+    const path = teamPath(season, { conference: "SEC", teamId: georgia, iterations: N, seed: SEED });
+    expect(path.summary).not.toContain("title game");
+    for (const step of path.steps) expect(step).not.toContain("title game");
+    expect(path.steps[0]).toMatch(/^Right now Georgia wins the SEC \d+% of the time\.$/);
+  });
+
+  it("the team page has no title-game card and a way to win the conference that ends in first place", () => {
+    const r = explore(season, { conference: "SEC", teamId: georgia, iterations: N, seed: SEED, reuse: run } as Parameters<typeof explore>[1]);
+    const board = r.board!;
+    expect(board.titleWeek).toBeNull();
+    const shot = board.bestShot!;
+    expect(shot.title).toBe("Way to win the SEC");
+    expect(shot.sub).toBe("The likeliest results that put Georgia first in the SEC. Each row adds to the rows above.");
+    expect(shot.columns).toEqual(["After", "Win SEC", "Playoff"]);
+    expect(shot.steps.some((x) => x.kind === "title")).toBe(false);
+    // Its tree's proven stops say the same.
+    const notes = JSON.stringify(r.tree).match(/"note":"[^"]*"/g) ?? [];
+    for (const n of notes) expect(n).not.toContain("title game");
+  });
+
+  it("a team that can't finish first is out of the race, in words that name the conference", () => {
+    expect(titleGameOutLine("SEC", { status: "eliminated", titleResult: null }, 2027)).toBe("Can't win the SEC. Playoff odds only.");
+    expect(titleGameOutLine("SEC", { status: "eliminated", titleResult: null }, 2026)).toBe("Out of the SEC title game. Playoff odds only.");
+  });
+
+  it("the Lab races a power conference for first place: one number each, no title game to pick", () => {
+    const lab = seasonLab(season, { iterations: N, seed: SEED, conferences: [...POWER, "Mountain West"], reuse: undefined });
+    const sec = lab.conferences.find((c) => c.conference === "SEC")!;
+    expect(sec.titleGame).toBe(false);
+    expect(sec.final).toBeNull();
+    expect(sec.teams.reduce((sum, t) => sum + t.titleGame, 0)).toBeCloseTo(1, 9);
+    for (const t of sec.teams) expect(t.text).toBe(`Title ${t.titleGameText}`);
+    const mw = lab.conferences.find((c) => c.conference === "Mountain West")!;
+    expect(mw.titleGame).toBe(true);
+    expect(mw.final).not.toBeNull();
+  });
+
+  it("an estimate held steady keeps a 2027 power race worded as the title alone", () => {
+    const shown = seasonLab(season, { iterations: N, seed: SEED, conferences: [...POWER, "Mountain West"] });
+    const quick = seasonLab(season, { iterations: N, seed: SEED + 1, conferences: [...POWER, "Mountain West"] });
+    const steady = steadyLab(shown, quick, labHeld(shown, quick));
+    const sec = steady.conferences.find((c) => c.conference === "SEC")!;
+    for (const t of sec.teams) expect(t.text).toBe(`Title ${t.titleGameText}`);
+    const mw = steady.conferences.find((c) => c.conference === "Mountain West")!;
+    for (const t of mw.teams) expect(t.text).toBe(`Title game ${t.titleGameText} · champion ${t.championText}`);
+  });
+
+  it("a team clear in first wins the SEC by record, whatever tiebreak sorted out second place", () => {
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const favorites = Object.fromEntries(Object.entries(fillLabLocks(season, {}, "favorites", POWER).games)
+      .filter(([gid]) => { const g = season.games.find((x) => x.id === Number(gid))!; return sec.has(g.homeId) && sec.has(g.awayId); }));
+    let secondTied = 0;
+    // Each SEC game picked for the favorite but one, flipped: some leave first clear and a tie for second.
+    for (const [gid, winner] of Object.entries(favorites)) {
+      const g = season.games.find((x) => x.id === Number(gid))!;
+      const games = { ...favorites, [gid]: winner === g.homeId ? g.awayId : g.homeId };
+      const c = seasonLab(season, { iterations: 20, seed: SEED, conferences: ["SEC"], locks: { games, titles: {}, bracket: {} } })
+        .conferences.find((x) => x.conference === "SEC")!;
+      const [a, b, third] = c.standings;
+      if (a.wins * (b.wins + b.losses) <= b.wins * (a.wins + a.losses)) continue;
+      if (b.wins === third.wins && b.losses === third.losses) secondTied++;
+      expect(c.matchup!.steps).toEqual([]);
+      expect(c.matchup!.text).toBe(`${season.teams.find((t) => t.id === a.teamId)!.name} wins the SEC, decided by record.`);
+    }
+    expect(secondTied).toBeGreaterThan(0);
+  });
+
+  it("a pinned power team's race odds are labeled as winning its conference", () => {
+    const lab = seasonLab(season, { iterations: N, seed: SEED, conferences: [...POWER, "Mountain West"] });
+    expect(labTeamOdds(season, lab, georgia)!.raceLabel).toBe("Win SEC");
+    const mwTeam = lab.conferences.find((c) => c.conference === "Mountain West")!.teams[0].teamId;
+    expect(labTeamOdds(season, lab, mwTeam)!.raceLabel).toBe("Title game");
+    expect(labTeamOdds(season, lab, id("Notre Dame"))!.raceLabel).toBe("Title game");
+  });
+
+  it("with every SEC game picked, the Lab names the champion and settles it", () => {
+    const sec = new Set(season.teams.filter((t) => t.conference === "SEC").map((t) => t.id));
+    const games = Object.fromEntries(Object.entries(fillLabLocks(season, {}, "favorites", POWER).games)
+      .filter(([gid]) => { const g = season.games.find((x) => x.id === Number(gid))!; return sec.has(g.homeId) && sec.has(g.awayId); }));
+    const before = seasonLab(season, { iterations: N, seed: SEED, conferences: POWER });
+    const after = seasonLab(season, { iterations: N, seed: SEED, conferences: POWER, locks: { games, titles: {}, bracket: {} } });
+    const c = after.conferences.find((x) => x.conference === "SEC")!;
+    const champ = season.teams.find((t) => t.id === c.matchup!.teams[0])!.name;
+    expect(c.matchup!.exact).toBe(true);
+    expect(c.matchup!.text).toMatch(new RegExp(`^${champ} wins the SEC, decided by (record|tiebreak: .+)\\.$`));
+    const top = c.teams.find((t) => t.teamId === c.matchup!.teams[0])!;
+    expect(top.titleGameText).toBe("100%");
+    // The runner-up, once a title-game team, isn't settled in.
+    expect(c.teams.find((t) => t.teamId === c.matchup!.teams[1])?.titleGameText ?? "0%").not.toBe("100%");
+    // The change log names the race the same way.
+    const movers = labChanges(season, before, after).movers.filter((m) => m.what === "title game");
+    for (const m of movers) expect(m.text).toMatch(/: title \d/);
+    expect(movers.length).toBeGreaterThan(0);
+  });
+});
+

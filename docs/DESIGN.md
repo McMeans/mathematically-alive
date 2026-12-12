@@ -337,7 +337,7 @@ right. A title-game pick reads "[logo] ALA wins SEC". No buttons under it: Share
 ### Share images
 
 Every share image is drawn by `ImageResponse` in the brand's fonts: Saira Condensed (600 to 800) for lettering and numbers and Public Sans for reading lines (the record, the data date, footnotes), loaded from static `.woff` files in `src/app/fonts` (`imageOptions` in `src/app/og.tsx`, which also holds the colours, mark, logos and top line). Every card sits on the board green with the header's dot texture, drawn as a repeating SVG tile (ImageResponse drops the site's radial gradient) at 7% white, a little stronger than the site's 3.5% since cards are mostly seen scaled down. They are the site card (`src/app/opengraph-image.tsx`: the mark, the name, the tagline in amber), each team's (`src/app/team/card.tsx`: the team's logo, its live rank in cream and name, its record, then the header's odds as three dark tiles, a tile lit with an amber top rule only when it reads In; an independent's single Playoff* tile keeps a third of the width with "Independent: no conference title game, so playoff odds only." beside it; then a cream "Every path to the playoff" plate, like the site's Share, and "*Our model, not the committee."), and `src/app/lab/card.tsx` (the Lab's share image: green ground with dot texture, cream mark, seeds
-  as board rows with team logos, seeds 1 to 4 in white and the rest muted, an outlined "SEC champ" tag on each projected conference champion and "G6 bid" on the Group of Six bid, the title favorite on an amber plate, the one lit thing, with "Our model, not the committee." beside it; or, for a link with a filled-in bracket, "My playoff bracket": a column per round, each game level with the games feeding it, the pick filled amber with the light logo and the beaten side faded, then "My champion" with its logo, name in amber and seed).
+  as board rows with team logos, seeds 1 to 4 in white and the rest muted, an outlined "SEC champ" tag on each projected conference champion and "G6 bid" on the Group of Six bid, the title favorite on an amber plate, the one lit thing, with "Our model, not the committee." beside it; or, for a link with a filled-in bracket, "My playoff bracket": a column per round, each game level with the games feeding it, the pick filled amber with the light logo and the beaten side faded, then "My champion" with its logo, name in amber and seed; a 24-team bracket draws smaller slots, 21px, so its two eight-game rounds fit).
 
 The iPhone icon (`src/app/apple-icon.tsx`) is the favicon's board-green ball and cream pulse on a cream plate.
 
@@ -351,6 +351,13 @@ The iPhone icon (`src/app/apple-icon.tsx`) is the favicon's board-green ball and
 - The Lab header's "Field change" block is `aria-live="polite"`: the core's `LabChanges.lines` as up to two short
   lines, a small label (`In`/`Up` in `root`, `Out`/`Down` in `drop`) then the teams in white, each new seed small in
   `board-muted` before the name, up to four a line then "+N". It never grows the header. A note shows in `lamp` instead.
+- The Lab's seeds list lights the seeds with a first-round bye in amber under a "Byes" label, then a `board-line` rule
+  and "First round" over the rest: seeds 1 to 4 of 12, 1 to 8 of 24 (from 2027).
+- The Lab's bracket is a column per round, each game level with the games feeding it (a first-round game beside the
+  second-round game, or the 12-team quarterfinal, its winner plays in). A 24-team bracket's five rounds take short
+  headings ("Round 1", "Round 2", "Quarters", "Semis", "Final"; the full name on hover), and from `xl` the field pane
+  widens to 460 to 520px while the bracket shows, taking the room from the games pane. Below `xl` and on phones the
+  bracket scrolls inside its own box if it must.
 - The Lab's seeds and top 25 show each team's record (picks counted, a picked title game too) small in `board-muted`
   after the name. Rank tags are the current ranking only; the Lab shows no projected-seed tags beside names.
 - The Lab's top 25 opens to every FBS team with a `RankToggle` under #25: a dashed `board-line` rule with a centred

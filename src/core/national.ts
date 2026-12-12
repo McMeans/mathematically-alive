@@ -68,8 +68,9 @@ export type NationalTeam = {
   teamId: number;
   conference: string | null;
   /**
-   * Share of seasons it plays in its conference's title game; null when that game isn't simulated, or the conference
-   * plays none that season.
+   * Share of seasons it reaches its conference's goal: a place in the title game, or where the conference plays none
+   * that season (the power conferences from 2027), first place, the same as `champion`. Null when the conference
+   * isn't simulated.
    */
   titleGame: number | null;
   /**
@@ -259,6 +260,9 @@ export function playTitleGame(
   if (g) return [a, b, winnerOf(g)];
   return [a, b, titleRoll(seed, iteration, race.conference) < race.odds(a, b, shift(a), shift(b)) ? a : b];
 }
+
+/** Whether the team reaches the race's goal with `a` and `b` on top: either, or with no title game, `a` alone. */
+const reachesGoal = (race: TitleRace, a: number, b: number, teamId: number): boolean => a === teamId || (race.played && b === teamId);
 
 /** The title game between `a` and `b` as if no title game were locked: the data's game, or the season's roll. */
 const naturalTitle = (race: TitleRace, seed: number, iteration: number, a: number, b: number, winnerOf: (game: Game) => number, shift: (teamId: number) => number): number => {
@@ -604,8 +608,9 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
       titles[(it * C + c) * 3 + 1] = b;
       titles[(it * C + c) * 3 + 2] = ch;
       natTitle[it * C + c] = nat;
+      // With no title game, first place is the goal: only the champion reaches it.
       inTitle.set(a, inTitle.get(a)! + weight);
-      inTitle.set(b, inTitle.get(b)! + weight);
+      if (races[c].played) inTitle.set(b, inTitle.get(b)! + weight);
       won.set(ch, won.get(ch)! + weight);
       creditTitle(c, a, b, ch);
     }
@@ -669,7 +674,7 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
       o.field[side] += field.includes(focus!) ? weight : 0;
       if (focusRace >= 0) {
         const at = (it * C + focusRace) * 3;
-        o.title[side] += titles[at] === focus || titles[at + 1] === focus ? weight : 0;
+        o.title[side] += reachesGoal(races[focusRace], titles[at], titles[at + 1], focus!) ? weight : 0;
       }
       let bits: number;
       if (copy && ownKept) bits = basis!.own[it * own.length + j];
@@ -732,7 +737,7 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
           creditTitle(c, titles[at], titles[at + 1], titles[at + 2]);
         }
         const r = focusRace >= 0 ? replayed[touched.indexOf(focusRace)] : null;
-        bits = (makes ? 1 : 0) | (r && (r[0] === focus || r[1] === focus) ? 2 : 0);
+        bits = (makes ? 1 : 0) | (r && reachesGoal(races[focusRace], r[0], r[1], focus!) ? 2 : 0);
       }
       ownBits[it * own.length + j] = bits;
       o.field[1 - side] += (bits & 1) * weight;
@@ -806,13 +811,12 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
     };
   };
   const simulatedTeams = new Set(races.flatMap((r) => [...r.data.ids]));
-  const titleGameTeams = new Set(races.filter((r) => r.played).flatMap((r) => [...r.data.ids]));
   const teamsOut: NationalTeam[] = fbs.map((t, k) => {
     const simulated = simulatedTeams.has(t.id);
     return {
       teamId: t.id,
       conference: t.conference,
-      titleGame: titleGameTeams.has(t.id) ? inTitle.get(t.id)! / m : null,
+      titleGame: simulated ? inTitle.get(t.id)! / m : null,
       champion: simulated ? won.get(t.id)! / m : null,
       meanRank: rankSum[k] / m,
       top4: top[0][k] / m,
@@ -885,7 +889,7 @@ export function simulateNational(season: Season, opts: NationalOptions, shared?:
     teams: teamsOut,
     games: own.map((o) => ({
       gameId: games[o.i].id, fieldIfWin: o.field[0] / m, fieldIfLose: o.field[1] / m,
-      titleIfWin: focusRace < 0 || !races[focusRace].played ? null : o.title[0] / m, titleIfLose: focusRace < 0 || !races[focusRace].played ? null : o.title[1] / m,
+      titleIfWin: focusRace < 0 ? null : o.title[0] / m, titleIfLose: focusRace < 0 ? null : o.title[1] / m,
     })),
     // Worked out when first read (the Lab's big games), from the seasons kept: each game's result is its lock, or
     // its natural result.

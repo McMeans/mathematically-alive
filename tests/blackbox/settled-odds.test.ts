@@ -30,10 +30,10 @@ describe("a team proven out of its title game", { timeout: 60_000 }, () => {
   });
 
   it("says once that it is out of the title game, and for no team still in it", () => {
-    expect(titleGameOutLine("ACC", me)).toBe("Out of the ACC title game. Playoff odds only.");
-    expect(titleGameOutLine("Big Ten", { status: "eliminated", titleResult: null })).toBe("Out of the Big Ten title game. Playoff odds only.");
-    expect(titleGameOutLine("ACC", { status: "alive", titleResult: null })).toBeNull();
-    expect(titleGameOutLine("ACC", { status: "eliminated", titleResult: { won: false, text: "Lost" } })).toBeNull();
+    expect(titleGameOutLine("ACC", me, 2026)).toBe("Out of the ACC title game. Playoff odds only.");
+    expect(titleGameOutLine("Big Ten", { status: "eliminated", titleResult: null }, 2026)).toBe("Out of the Big Ten title game. Playoff odds only.");
+    expect(titleGameOutLine("ACC", { status: "alive", titleResult: null }, 2026)).toBeNull();
+    expect(titleGameOutLine("ACC", { status: "eliminated", titleResult: { won: false, text: "Lost" } }, 2026)).toBeNull();
   });
 
   it("when every record reads the same, the board says it once, with the records small under it", () => {

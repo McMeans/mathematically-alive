@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { INDEPENDENTS, conferenceName } from "@/core";
+import { INDEPENDENTS, conferenceName, raceWords } from "@/core";
 import { ExplorerPage } from "@/app/ExplorerPage";
-import { conferenceOf, supportedTeams } from "@/app/season";
+import { conferenceOf, season, supportedTeams } from "@/app/season";
 
 export function generateStaticParams() {
   return supportedTeams.map((t) => ({ id: String(t.id) }));
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title: `${team.name} · Mathematically Alive`,
     description: independent
       ? `Every path for ${team.name} to the playoff.`
-      : `Every path for ${team.name} to the ${conferenceName(team.conference!)} title game and the playoff.`,
+      : `Every path for ${team.name} to the ${conferenceName(team.conference!)} ${raceWords(team.conference!, season.year).titleGame ? "title game" : "title"} and the playoff.`,
   };
 }
 

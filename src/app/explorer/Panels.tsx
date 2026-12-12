@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { INDEPENDENTS, conferenceName, conferenceShort, teamMatch } from "@/core";
+import { INDEPENDENTS, conferenceName, conferenceShort, raceWords, teamMatch } from "@/core";
 import { type ConferenceList } from "./Explorer";
 import { TeamLogo } from "./Board";
 import { inConferenceOrder, useConference } from "./conference";
@@ -9,8 +9,10 @@ import { inConferenceOrder, useConference } from "./conference";
 /** The conference switcher's "every team" choice. */
 const ALL = "";
 
-export function TeamList({ conferences, names, abbreviations, selectedId, onSelect }: {
+export function TeamList({ conferences, year, names, abbreviations, selectedId, onSelect }: {
   conferences: ConferenceList[];
+  /** The season, for naming each conference's race (`raceWords`). */
+  year: number;
   names: Record<number, string>;
   /** Short names ("UVA"), so a search finds them too. */
   abbreviations: Record<number, string>;
@@ -94,7 +96,7 @@ export function TeamList({ conferences, names, abbreviations, selectedId, onSele
           <SortButton on={sortName} onClick={() => setBy("name")} title="Sort by team name, A to Z" className="w-auto justify-start text-left">Team</SortButton>
           <span className="flex-1" />
           <SortButton on={sortPlayoff} onClick={() => setBy("playoff")} title="Sort by playoff odds">Playoff</SortButton>
-          {titles && <SortButton on={sortTitle} onClick={() => setBy("title")} title="Sort by title-game odds">Title game</SortButton>}
+          {titles && <SortButton on={sortTitle} onClick={() => setBy("title")} title={`Sort by ${raceWords(shown, year).oddsHeading.toLowerCase()}`}>{raceWords(shown, year).short}</SortButton>}
         </div>
       </div>
       <ul className="py-1">

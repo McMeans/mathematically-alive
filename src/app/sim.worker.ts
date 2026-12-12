@@ -1,7 +1,7 @@
 // Re-runs the odds with locked game results off the main thread.
-import { explore, exploreIndependent, liveRanks, simulateNational, type Exploration, type IndependentExploration, type NationalResult, type Season } from "@/core";
+import { explore, exploreIndependent, liveRanks, simulateNational, type Exploration, type IndependentExploration, type NationalResult } from "@/core";
 import { ITERATIONS, SEED, SUPPORTED_CONFERENCES } from "./config";
-import data from "./data/season.json";
+import { seasonData } from "./seasonData";
 
 /** A conference team's page (`conference`), or an independent's (`conference` null). */
 export type SimRequest = { id: number; conference: string | null; teamId: number; locks: Record<number, number>; titles?: Record<string, number> };
@@ -10,7 +10,7 @@ export type SimResponse =
   | (Omit<Exploration, "national"> & { id: number; independent: false; ranks: Record<number, string> })
   | (Omit<IndependentExploration, "national"> & { id: number; independent: true; ranks: Record<number, string> });
 
-const season = data as Season;
+const season = seasonData;
 const ranks = liveRanks(season);
 // The last run's national simulation: the next what-if copies the title races its changed locks don't touch.
 let last: NationalResult | undefined;

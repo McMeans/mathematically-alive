@@ -13,7 +13,7 @@
 // Rules with a two-team procedure (`twoTeam`) use it whenever two teams are tied, including a bigger tie cut to two.
 
 import { countsNonConference as needsNonConference, tiebreakRules, type TiebreakRules } from "./rules";
-import { titleGameIndex } from "./committee";
+import { playsTitleGame, titleGameIndex } from "./committee";
 import type { Game, Season } from "./season";
 import { comparePct, isTitleGame, pairKey, winnerIn, type Context, type Members, type Row, type Step } from "./steps";
 
@@ -43,6 +43,11 @@ export type ConferenceData = Members & {
    * Null before.
    */
   decided: Game | null;
+  /**
+   * Whether the conference plays a title game this season. Without one (the power conferences from 2027) its race
+   * is for first place alone: one spot, the champion.
+   */
+  titleGame: boolean;
 };
 
 /** Conferences whose tiebreak counts non-conference results (the Big 12's total-wins step). Not part of the public API. */
@@ -88,10 +93,12 @@ export function conferenceData(season: Season, conference: string): ConferenceDa
       if (![...eligible].some((id) => divisionOf.get(id) === d)) throw new Error(`${conference}'s ${d} division has no team eligible for the postseason`);
     }
   } else if (eligible.size < 2) throw new Error(`${conference} has fewer than two teams eligible for the postseason`);
-  // Only a title game the data marks (seasonFromCfbd), never one guessed in a season built some other way.
-  const i = titleGameIndex(season, data.ids);
+  // Only a title game the data marks (seasonFromCfbd), never one guessed in a season built some other way; and none in a
+  // season the conference plays no title game, where first place in the standings is champion whatever the data lists.
+  const titleGame = playsTitleGame(conference, season.year);
+  const i = titleGame ? titleGameIndex(season, data.ids) : -1;
   const decided = i >= 0 && season.games[i].titleGame === true && data.games.every((g) => g.completed) ? season.games[i] : null;
-  return { ...data, rules, eligible, divisionOf, decided };
+  return { ...data, rules, eligible, divisionOf, decided, titleGame };
 }
 
 /** Each member's division. Throws when a member is in no division, or a listed school isn't a member. */
@@ -110,14 +117,21 @@ function divisionsOf(season: Season, ids: Set<number>, conference: string, divis
 }
 
 /**
- * The teams a team competes with for a title-game spot, itself included (its division, or the whole conference), and
- * how many spots they compete for (1 or 2). A member barred from the postseason takes no spot, so it is no rival.
+ * Whether the team reaches the conference's goal with `top` the two teams the rules put on top (first place first):
+ * either, or with no title game that season, the first alone. Not part of the public API.
+ */
+export const reachesGoal = (data: ConferenceData, top: readonly [number, number], teamId: number): boolean =>
+  top[0] === teamId || (data.titleGame && top[1] === teamId);
+
+/**
+ * The teams a team competes with for its goal (a title-game spot, or with no title game first place), itself included (its division, or the whole conference), and
+ * how many spots they compete for (1 or 2: one per division, or one with no title game). A member barred from the postseason takes no spot, so it is no rival.
  * Not part of the public API.
  */
 export function race(data: ConferenceData, teamId: number): { rivals: number[]; spots: number } {
   const d = data.divisionOf;
   const rivals = [...data.ids].filter((id) => id === teamId || data.eligible.has(id));
-  if (!d) return { rivals, spots: 2 };
+  if (!d) return { rivals, spots: data.titleGame ? 2 : 1 };
   return { rivals: rivals.filter((id) => d.get(id) === d.get(teamId)), spots: 1 };
 }
 
