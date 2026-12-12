@@ -197,6 +197,21 @@ export function bracketRounds(teams: FieldSize): number[] {
   return rounds;
 }
 
+/** A bracket round's name. */
+export type BracketRound = "First round" | "Second round" | "Quarterfinal" | "Semifinal" | "Final";
+
+/**
+ * Each bracket game's round name, named from the final back (a 24-team field's second round before its
+ * quarterfinals); a 12- or 24-team field opens with a first round, a 4-team one with the semifinals. Not part of the
+ * public API.
+ */
+export function bracketRoundNames(teams: FieldSize): BracketRound[] {
+  const rounds = bracketRounds(teams);
+  const last = rounds[rounds.length - 1];
+  const names: BracketRound[] = ["Final", "Semifinal", "Quarterfinal", "Second round"];
+  return rounds.map((r) => (teams !== 4 && r === 0 ? "First round" : names[last - r]));
+}
+
 /** How many seeds skip the first round: 8 of 24, 4 of 12, none of 4. Not part of the public API. */
 export const byeCount = (teams: FieldSize): number => (teams === 24 ? 8 : teams === 12 ? 4 : 0);
 

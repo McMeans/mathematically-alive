@@ -7,7 +7,7 @@ import { simulateNational, titleRace, type NationalResult } from "./national";
 import { COMMITTEE_WEIGHTS as W } from "./committee-weights";
 import { powerConferences } from "./committee";
 import { conferenceName, conferenceShort, formatFine, formatOdds, formatSideOdds, shownChange } from "./paths";
-import { announcedField, bracketGames, findFormat, type FieldSize } from "./playoff";
+import { announcedField, bracketGames, bracketRoundNames, findFormat, type BracketRound, type FieldSize } from "./playoff";
 import { INDEPENDENTS, teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, mix, mulberry32, neutralOdds } from "./sim";
 import { provenStatus, type ProvenStatus } from "./proof";
@@ -441,7 +441,7 @@ export type LabCardSlot = { seed: number; teamId: number; name: string; abbr: st
 /** One game of the visitor's bracket on the share card: its two teams as far as the picks say, and the pick. */
 export type LabCardGame = {
   index: number;
-  round: "First round" | "Quarterfinal" | "Semifinal" | "Final";
+  round: BracketRound;
   /** Null while the game feeding that side isn't picked. */
   a: LabCardSlot | null;
   b: LabCardSlot | null;
@@ -514,8 +514,9 @@ function bracketCard(season: Season, b: LabBracketPicks): NonNullable<LabCard["b
   };
   const side = (x: number) => (x >= 0 ? slot(b.seeds[x]) : b.picks[~x] !== undefined ? slot(b.picks[~x]) : null);
   const last = games.length - 1;
+  const rounds = bracketRoundNames(b.seeds.length as FieldSize);
   const out: LabCardGame[] = games.map(([x, y], index) => ({
-    index, round: index === last ? "Final" : b.seeds.length === 4 ? "Semifinal" : index < 4 ? "First round" : index < 8 ? "Quarterfinal" : "Semifinal",
+    index, round: rounds[index],
     a: side(x), b: side(y), winner: b.picks[index] ?? null, feeders: [x, y].filter((v) => v < 0).map((v) => ~v),
   }));
   const n = Object.keys(b.picks).length;

@@ -2,7 +2,7 @@
 // which results elsewhere move one team's playoff odds. All wording lives here so black-box tests can check it.
 import type { NationalResult } from "./national";
 import { PROJECTED_NOTE, formatFine, formatOdds } from "./paths";
-import { bracketGames, bracketRounds, byeCount, playoffField, playoffFormat, type FieldSize } from "./playoff";
+import { bracketGames, bracketRoundNames, byeCount, type BracketRound, playoffField, playoffFormat, type FieldSize } from "./playoff";
 import { isGroupOfSix } from "./projected";
 import type { Season } from "./season";
 import { HOME_FIELD } from "./odds";
@@ -37,7 +37,7 @@ export type BracketSide = { teamId: number; seed: number } | { winnerOf: number 
 
 export type BracketGame = {
   index: number;
-  round: "First round" | "Second round" | "Quarterfinal" | "Semifinal" | "Final";
+  round: BracketRound;
   a: BracketSide;
   b: BracketSide;
   /** "At the higher seed" or "Neutral site". */
@@ -110,12 +110,8 @@ export function nationalView(national: NationalResult, opts: {
   if (!national.playoff) return null;
   const T = national.teams.find((t) => t.playoff)!.playoff!.seeds.length as FieldSize;
   const games = bracketGames(T);
-  // Rounds named from the final back (a 24-team field's second round before its quarterfinals); a 12- or 24-team
-  // field opens with a first round, a 4-team one with the semifinals.
-  const rounds = bracketRounds(T);
-  const last = rounds[games.length - 1];
-  const names: BracketGame["round"][] = ["Final", "Semifinal", "Quarterfinal", "Second round"];
-  const roundOf = (g: number): BracketGame["round"] => (T !== 4 && rounds[g] === 0 ? "First round" : names[last - rounds[g]]);
+  const names = bracketRoundNames(T);
+  const roundOf = (g: number): BracketGame["round"] => names[g];
   const iterations = national.iterations.toLocaleString("en-US");
   if (national.announced) return announcedView(national, opts.season, T, games, roundOf, iterations);
 

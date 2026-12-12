@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { committeeRanking, explore, independentOutlook, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
+import { committeeRanking, explore, independentOutlook, labCard, seasonLab, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
 
 // The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
 // byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
@@ -191,6 +191,19 @@ describe("national simulation with 24 teams and no power title games", { timeout
     expect(race.items[bye]).toEqual({ kind: "bye", label: "First-round byes" });
     expect((race.items[bye - 1] as RaceRow).seed).toBe(8);
     expect(race.items.filter((x) => x.kind === "bye")).toHaveLength(1);
+  });
+
+  it("the share card names a picked 24-team bracket's rounds as the bracket does, second round included", () => {
+    const lab = seasonLab(season, { iterations: N, seed: SEED, conferences: POWER, reuse: run });
+    const games = lab.playoff!.bracket;
+    expect(games).toHaveLength(23);
+    const seeds = [...lab.playoff!.field].sort((a, b) => a.seed - b.seed).map((x) => x.teamId);
+    const picks: Record<number, number> = {};
+    for (const g of games) picks[g.index] = "teamId" in g.a ? g.a.teamId : picks[g.a.winnerOf];
+    const card = labCard(season, lab, { seeds, picks })!;
+    expect(card.bracket!.picked).toBe("Every playoff game picked");
+    expect(card.bracket!.games.map((g) => g.round)).toEqual(games.map((g) => g.round));
+    expect(card.bracket!.games.filter((g) => g.round === "Second round")).toHaveLength(8);
   });
 
   it("Notre Dame's page names no automatic bid in 2027", () => {
