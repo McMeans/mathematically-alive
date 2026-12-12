@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { committeeRanking, independentOutlook, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type Season } from "@/core";
+import { committeeRanking, explore, independentOutlook, nationalView, playoffField, playoffFormat, seasonFromCfbd, simulateNational, type CfbdSnapshot, type RaceRow, type Season } from "@/core";
 
 // The 24-team playoff from 2027: five automatic bids (the power champions and the top Group of Six team), eight
 // byes, no power-conference title games. No 2027 schedule exists yet, so these run on 2026's games through week 9
@@ -58,6 +58,19 @@ describe("a 24-team field from a ranking", () => {
     // The same Notre Dame, 12th under the 2026 format, takes its automatic bid even with every at-large spot full.
     const in2026 = playoffField({ ...season, year: 2026 }, ranked(12), champions);
     expect(in2026).toContain(nd);
+  });
+
+  it("gives the Group of Six bid to the highest-ranked Group of Six team, ahead of a lower-ranked Group of Six champion", () => {
+    const g6Champion = g6[3];
+    const field = playoffField(season, ranked(1), [...champions, g6Champion]);
+    expect(field).toContain(g6[0]);
+    expect(field).not.toContain(g6Champion);
+  });
+
+  it("never gives Notre Dame an automatic bid: ranked ahead of every Group of Six team, 25th is still out", () => {
+    const field = playoffField(season, ranked(25), champions);
+    expect(field).not.toContain(nd);
+    expect(field).toContain(g6[0]);
   });
 });
 
@@ -165,6 +178,19 @@ describe("national simulation with 24 teams and no power title games", { timeout
     };
     expect(seedsUnder(20).filter((s) => s <= 8).sort((a, b) => a - b)).toEqual([1, 4, 5, 8]);
     expect(seedsUnder(21).filter((s) => s <= 8).sort((a, b) => a - b)).toEqual([2, 3, 6, 7]);
+  });
+
+  it("the race card marks the first-round byes under seed 8", () => {
+    const view = nationalView(run)!;
+    // Teams near seeds 8-9 in the projected field: one of their race cards shows seeds 8 and 9 next to each other.
+    const near = view.field.slice(6, 11).map((s) => s.teamId);
+    const races = near.map((teamId) => explore(season, { conference: conf.get(teamId)!, teamId, iterations: 100, seed: SEED }).board?.race);
+    const race = races.find((r) => r && r.items.some((x) => x.kind === "team" && x.seed === 8) && r.items.some((x) => x.kind === "team" && x.seed === 9))!;
+    expect(race).toBeDefined();
+    const bye = race.items.findIndex((x) => x.kind === "bye");
+    expect(race.items[bye]).toEqual({ kind: "bye", label: "First-round byes" });
+    expect((race.items[bye - 1] as RaceRow).seed).toBe(8);
+    expect(race.items.filter((x) => x.kind === "bye")).toHaveLength(1);
   });
 
   it("Notre Dame's page names no automatic bid in 2027", () => {

@@ -5,7 +5,7 @@ import { isGroupOfSix, projectedField } from "./projected";
 import type { NationalResult } from "./national";
 import { conferenceName, formatOdds, formatRecord, formatSideOdds, formatTitleOdds, shownChange, winsLabel, type PathStatus } from "./paths";
 import { powerConferences } from "./committee";
-import { playoffFormat } from "./playoff";
+import { byeCount, playoffFormat } from "./playoff";
 import { teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, type SimResult } from "./sim";
 import { OVERALL, isClear } from "./signal";
@@ -141,7 +141,7 @@ export type RaceRow = {
 };
 
 /**
- * One line of the playoff race card, top to bottom: a team, the first-round bye line (under seed 4), the cut (under
+ * One line of the playoff race card, top to bottom: a team, the first-round bye line (under the last seed with a bye: 4 of 12, 8 of 24), the cut (under
  * the last at-large team), the "Next in line" heading over the teams out, the Group of Six bid line (under the top
  * Group of Six team), or a gap where teams are left out.
  */
@@ -628,10 +628,11 @@ function playoffRace(season: Season, national: NationalResult, teamId: number, l
   }
   const cutLabel = format.autoBids === "none" ? "Last spot in" : "Last at-large";
   const items: RaceItem[] = [];
+  const byes = byeCount(format.teams);
   let prev = -1;
   for (const k of [...show].filter((k) => k >= 0 && k < rows.length).sort((a, b) => a - b)) {
     if (prev >= 0) {
-      if (format.teams === 12 && prev < 4 && k >= 4) items.push({ kind: "bye", label: "First-round byes" });
+      if (byes > 0 && prev < byes && k >= byes) items.push({ kind: "bye", label: "First-round byes" });
       if (prev < above && k >= above) items.push({ kind: "cut", label: cutLabel });
       if (k > prev + 1) items.push({ kind: "gap" });
       if (prev < field.length && k >= field.length) items.push({ kind: "next", label: "Next in line" });
