@@ -431,7 +431,8 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
         </div>
       </header>
 
-      <div className={`grid flex-1 grid-cols-[minmax(0,1fr)] lg:tall:min-h-0 lg:tall:grid-cols-[minmax(320px,380px)_minmax(0,1fr)_300px] ${focus !== null ? "pb-24 md:pb-0" : ""}`}>
+      {/* A 24-team bracket's five rounds need a wider field pane: from xl it takes the room from the games pane. */}
+      <div className={`grid flex-1 grid-cols-[minmax(0,1fr)] lg:tall:min-h-0 lg:tall:grid-cols-[minmax(320px,380px)_minmax(0,1fr)_300px] ${fieldView === "bracket" && (view.playoff?.field.length ?? 0) > 12 ? "xl:tall:grid-cols-[minmax(460px,520px)_minmax(0,1fr)_300px]" : ""} ${focus !== null ? "pb-24 md:pb-0" : ""}`}>
         <section aria-labelledby="field-h" className={`scroll-thin motion-safe:animate-rise bg-paper p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto lg:tall:border-r lg:tall:border-rule ${tab === "field" ? "" : "hidden"}`}>
           <Field view={view} ranks={ranks} fieldView={fieldView} setFieldView={setFieldView} name={name} abbr={(id) => abbrs[id] ?? name(id)} focus={focus} focusOdds={now}
             picked={bracketPicks} onPick={(g, w) => view.playoff && pickBracket(view.playoff.bracket, g, w)} onResetBracket={resetBracket} onSimulateBracket={simulateBracket} />
@@ -577,6 +578,8 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
   focus: number | null; focusOdds: LabTeamOdds | null; picked: Record<number, number>; onPick: (gameIndex: number, winner: number) => void; onResetBracket: () => void; onSimulateBracket: () => void;
 }) {
   const p = view.playoff;
+  // Seeds that skip the first round: the top 8 of 24, the top 4 of 12.
+  const byes = (p?.field.length ?? 0) > 12 ? 8 : 4;
   const pct = (id: number) => view.fieldTexts[id] ?? "—";
   const inField = new Set(p?.field.map((s) => s.teamId) ?? []);
   const onBubble = new Set(p?.bubble.map((b) => b.teamId) ?? []);
@@ -613,8 +616,8 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
             <p className="cond flex justify-between px-3.5 pb-1 pt-1.5 text-xs font-bold tracking-[0.08em] text-board-muted">Byes<span>Chance in</span></p>
             {p.field.map((s, k) => (
               <div key={s.teamId}>
-                {k === 4 && <><div className="mx-3.5 my-1.5 h-px bg-board-line" /><p className="cond px-3.5 pb-1 text-xs font-bold tracking-[0.08em] text-board-muted">First round</p></>}
-                <FieldRow flip={`t${s.teamId}`} seed={s.seed} lit={k < 4} id={s.teamId} rank={ranks[s.teamId]} name={name(s.teamId)} record={view.records[s.teamId]} odds={pct(s.teamId)} me={s.teamId === focus} bid={s.tag} />
+                {k === byes && <><div className="mx-3.5 my-1.5 h-px bg-board-line" /><p className="cond px-3.5 pb-1 text-xs font-bold tracking-[0.08em] text-board-muted">First round</p></>}
+                <FieldRow flip={`t${s.teamId}`} seed={s.seed} lit={k < byes} id={s.teamId} rank={ranks[s.teamId]} name={name(s.teamId)} record={view.records[s.teamId]} odds={pct(s.teamId)} me={s.teamId === focus} bid={s.tag} />
               </div>
             ))}
           </div>
@@ -699,6 +702,9 @@ function FieldRow({ flip, seed, lit, id, rank, name, record, odds, me, tag, tone
   );
 }
 
+/** Round headings where five rounds share the pane (24 teams). */
+const SHORT_ROUND: Record<BracketGame["round"], string> = { "First round": "Round 1", "Second round": "Round 2", Quarterfinal: "Quarters", Semifinal: "Semis", Final: "Final" };
+
 /**
  * The bracket, a column per round, each game level with the games that feed it: a first-round game beside the
  * quarterfinal its winner plays in, a semifinal centred on its two quarterfinals. Any known team can be picked to win,
@@ -757,7 +763,7 @@ function Bracket({ games, picked, abbr, name, onPick, onReset, onSimulate }: {
   return (
     <div className="scroll-thin -mx-1 overflow-x-auto rounded bg-board-deep p-2">
       <div className="grid gap-x-1.5 gap-y-2.5" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(4.25rem, 1fr))`, gridTemplateRows: `auto repeat(${rows}, auto)` }}>
-        {rounds.map((r, c) => <p key={r} className="cond truncate text-[11px] font-bold tracking-[0.06em] text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{r}</p>)}
+        {rounds.map((r, c) => <p key={r} title={r} className="cond truncate text-[11px] font-bold tracking-[0.06em] text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{rounds.length > 4 ? SHORT_ROUND[r] : r}</p>)}
         {games.map((g) => {
           const at = place.get(g.index)!;
           const a = known(g.a), b = known(g.b);
