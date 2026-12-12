@@ -10,8 +10,8 @@ The gate measures line coverage of `src/core` reached **only** by `tests/blackbo
 ## Run
 
 ```bash
-.claude/skills/coverage-gate/gate.sh        # default threshold 85%
-.claude/skills/coverage-gate/gate.sh 90     # custom threshold
+scripts/coverage-gate.sh        # default threshold 85%
+scripts/coverage-gate.sh 90     # custom threshold
 ```
 
 Exit 0 = pass. Exit 1 = tests failed or coverage below threshold.
@@ -26,7 +26,7 @@ Exit 0 = pass. Exit 1 = tests failed or coverage below threshold.
 
 ## Ratchet
 
-When coverage sits well above the threshold, raise the default in `gate.sh` (`COVERAGE_THRESHOLD:-NN`) to just under the new number. Never lower it without the user agreeing.
+When coverage sits well above the threshold, raise the default in `scripts/coverage-gate.sh` (`COVERAGE_THRESHOLD:-NN`) to just under the new number. Never lower it without the user agreeing.
 
 ## Report
 

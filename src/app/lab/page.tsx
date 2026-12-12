@@ -2,7 +2,7 @@
 // view is built at build time; picks run in the Lab worker.
 import type { Metadata } from "next";
 import { conferenceShort, formatOdds, gameWinProbability, labTeamOdds, liveRanks } from "@/core";
-import { asOf, baseLab, season, supportedTeams, through } from "@/app/season";
+import { asOf, baseLab, labSeason, labThrough, season, supportedTeams } from "@/app/season";
 import { Lab, type LabGame } from "./Lab";
 
 export const metadata: Metadata = {
@@ -16,12 +16,12 @@ const names = Object.fromEntries(season.teams.map((t) => [t.id, t.name]));
 /** Short names where space is tight (phones): the abbreviation, else the first four letters. */
 const abbrs = Object.fromEntries(season.teams.map((t) => [t.id, t.abbreviation ?? t.name.slice(0, 4).toUpperCase()]));
 /** Each team with a page: its odds with no picks, for following a pinned team before any pick. */
-const baseOdds = Object.fromEntries(supportedTeams.flatMap((t) => { const o = labTeamOdds(season, baseLab, t.id); return o ? [[t.id, o]] : []; }));
+const baseOdds = Object.fromEntries(supportedTeams.flatMap((t) => { const o = labTeamOdds(labSeason, baseLab, t.id); return o ? [[t.id, o]] : []; }));
 const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
 /** Each week's date: the day most of its games are played (the Saturday, not a midweek game). */
 const weekDates: Record<number, string> = (() => {
   const days = new Map<number, Map<string, number>>();
-  for (const g of season.games) {
+  for (const g of labSeason.games) {
     if (g.completed || g.titleGame) continue;
     const d = DATE.format(new Date(g.start));
     const w = days.get(g.week) ?? days.set(g.week, new Map()).get(g.week)!;
@@ -34,11 +34,11 @@ const conferenceOfTeam = new Map(season.teams.map((t) => [t.id, t.conference]));
 const fbs = new Set(season.teams.filter((t) => t.classification === "fbs").map((t) => t.id));
 
 // Games still to play between two known teams, title games aside (they're decided by the standings).
-const games: LabGame[] = season.games
+const games: LabGame[] = labSeason.games
   .filter((g) => !g.completed && !g.titleGame && names[g.homeId] && names[g.awayId])
   .sort((a, b) => a.week - b.week || a.start.localeCompare(b.start) || a.id - b.id)
   .map((g) => {
-    const p = gameWinProbability(season, g);
+    const p = gameWinProbability(labSeason, g);
     const home = conferenceOfTeam.get(g.homeId) ?? null;
     return {
       id: g.id, week: g.week, date: weekDates[g.week], homeId: g.homeId, awayId: g.awayId, neutral: g.neutralSite,
@@ -51,5 +51,5 @@ const games: LabGame[] = season.games
 
 export default function LabPage() {
   const teams = supportedTeams.map((t) => ({ id: t.id, name: t.name, abbr: t.abbreviation ?? undefined })).sort((a, b) => a.name.localeCompare(b.name));
-  return <Lab initial={initial} bigGames={baseLab.bigGames} games={games} names={names} abbrs={abbrs} teams={teams} paged={supportedTeams.map((t) => t.id)} ranks={liveRanks(season)} baseOdds={baseOdds} through={through} asOf={asOf} />;
+  return <Lab initial={initial} bigGames={baseLab.bigGames} games={games} names={names} abbrs={abbrs} teams={teams} paged={supportedTeams.map((t) => t.id)} ranks={liveRanks(labSeason)} baseOdds={baseOdds} through={labThrough} asOf={asOf} />;
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Black-box coverage gate: line coverage of src/core reached by tests/blackbox
-# alone. Usage: gate.sh [threshold-percent]
+# alone. Usage: coverage-gate.sh [threshold-percent]
 # Also runs tests/unit (no coverage), so a passing gate means the whole suite passed: no separate `pnpm test`.
 set -euo pipefail
 
