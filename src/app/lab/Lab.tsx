@@ -877,8 +877,8 @@ function Bracket({ games, picked, abbr, name, onPick }: {
                 {g === final && champion !== undefined && (
                   <div key={champion} className="absolute inset-x-0 top-full mt-2.5 rounded-[7px] border border-lamp bg-board-deep px-1.5 py-2 text-center motion-safe:animate-rise">
                     <p className="text-[11px] text-board-muted">Your champion</p>
-                    <p className="cond mt-0.5 flex min-w-0 items-center justify-center gap-1 text-[15px] font-bold leading-tight text-lamp">
-                      <TeamLogo id={champion} size="16px" /><FitName center name={name(champion)} abbr={abbr(champion)} />
+                    <p className="cond mt-0.5 flex text-[15px] font-bold leading-tight text-lamp">
+                      <FitName center logo={<TeamLogo id={champion} size="16px" />} name={name(champion)} abbr={abbr(champion)} />
                     </p>
                   </div>
                 )}

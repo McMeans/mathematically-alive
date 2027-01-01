@@ -55,8 +55,12 @@ const LOGO_TIMEOUT = process.env.NEXT_PHASE === "phase-production-build" ? 15_00
 export async function logoData(teamId: number, dark = true, px = 64): Promise<string | null> {
   const url = teamLogoSrc(teamId, dark, px);
   if (url.startsWith("/")) {
-    const data = await readFile(join(process.cwd(), "public", url));
-    return `data:image/png;base64,${data.toString("base64")}`;
+    try {
+      const data = await readFile(join(process.cwd(), "public", url));
+      return `data:image/png;base64,${data.toString("base64")}`;
+    } catch {
+      return null;
+    }
   }
   for (let attempt = 0; attempt < 2; attempt++) {
     try {

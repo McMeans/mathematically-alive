@@ -5,6 +5,7 @@ const localDark = new Set([
 ]);
 const standardOnly = new Set([58, 62, 326]); // South Florida, Hawaiʻi, Texas State
 
+// Local PNGs are 128px, the largest share-card request. Only the CDN needs a size in its URL.
 export function teamLogoSrc(id: number, dark: boolean, px = 64): string {
   // Tulsa's CFBD standard mark includes a flag. Keep the script on both grounds.
   if (dark ? localDark.has(id) : id === 202) return `/team-logos/${id}.png`;

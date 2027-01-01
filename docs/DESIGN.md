@@ -369,8 +369,8 @@ The iPhone icon (`src/app/apple-icon.tsx`) is the mint ball with a near-black pu
   while the bracket has picks, disabled without) and Share bracket (`ShareButton`, the Lab link). Slots are 28px on
   desktop, 44px on phones, with a 20px gap between rounds (24px from `md`) for the lines: 1.5px SVG elbows, measured
   from the laid-out games, from each game's middle across half the gap and up or down to the middle of the game it
-  feeds; `board-line`, and `lamp` once that game is picked. Once the final is picked, "Your champion" (logo and full
-  name in `lamp`, on a `board-deep` card with a `lamp` edge) hangs under the final's slots.
+  feeds; `board-line`, and `lamp` once that game is picked. The "Your champion" card below the final centers the
+  logo and name together with a 4px gap. Use the abbreviation when the pair would overflow.
 - The Lab's seeds and top 25 show each team's record (picks counted, a picked title game too) small in `board-muted`
   after the name. Rank tags are the current ranking only; the Lab shows no projected-seed tags beside names.
 - The Lab's top 25 opens to every FBS team with a `RankToggle` under #25: a dashed `board-line` rule with a centred
