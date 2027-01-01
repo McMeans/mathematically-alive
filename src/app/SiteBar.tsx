@@ -12,7 +12,7 @@ import { TeamLogo } from "@/app/explorer/Board";
 export type FindTeam = { id: number; name: string; /** "UVA": found by it too. */ abbr?: string };
 
 /**
- * The top bar, the same on every page: the mark, Teams and Season Lab (the current one lit as a cream plate), a team
+ * The top bar, the same on every page: the mark, Teams and Season Lab (a segmented track, the current one a cream plate), a team
  * search when `find` lists the teams, how current the data is, and the maker's lm mark. Conferences live in the team picker, not here.
  */
 export function SiteBar({ current, teams, lab, through, asOf, find }: {
@@ -27,17 +27,17 @@ export function SiteBar({ current, teams, lab, through, asOf, find }: {
   find?: FindTeam[];
 }) {
   // The look stays 28px tall; below lg the hit area grows to 44px.
-  const item = "cond relative flex h-7 items-center whitespace-nowrap rounded-[2px] px-2.5 text-[15px] font-bold tracking-[0.04em]";
+  const item = "cond relative flex h-7 items-center whitespace-nowrap rounded-[6px] px-3 text-[15px] font-bold";
   const link = (href: string, label: string, on: boolean) =>
     on ? <span aria-current="page" className={`${item} bg-plate text-plate-ink`}>{label}</span>
-      : <Link href={href} className={`${item} text-board-muted hover:text-white after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden`}>{label}</Link>;
+      : <Link href={href} className={`${item} text-board-muted hover:text-board-bright after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden`}>{label}</Link>;
   return (
     <div className="relative flex h-11 items-center gap-3 border-b border-board-line px-3.5 md:h-12 md:px-6">
-      <Link href="/" className="flex h-11 shrink-0 items-center gap-2 text-white lg:h-auto" aria-label="Mathematically Alive">
+      <Link href="/" className="flex h-11 shrink-0 items-center gap-2 text-board-bright lg:h-auto" aria-label="Mathematically Alive">
         <Logo size={24} decorative />
-        <span className="cond hidden whitespace-nowrap text-[19px] font-bold tracking-[0.04em] lg:inline">Mathematically Alive</span>
+        <span className="cond hidden whitespace-nowrap text-[19px] font-bold lg:inline">Mathematically Alive</span>
       </Link>
-      <nav aria-label="Site" className="flex shrink-0 gap-0.5 sm:ml-3">
+      <nav aria-label="Site" className="flex shrink-0 gap-0.5 rounded-[9px] border border-board-line bg-btn p-[3px] sm:ml-3">
         {link(teams, "Teams", current === "teams")}
         {link(lab, "Season Lab", current === "lab")}
       </nav>
@@ -71,10 +71,10 @@ function TeamSearch({ teams }: { teams: FindTeam[] }) {
     <div className="relative">
       {/* Phones: a search button that opens the field across the bar. */}
       <button type="button" aria-label="Find a team" onClick={() => { setOpen(true); requestAnimationFrame(() => inputRef.current?.focus()); }}
-        className={`relative flex h-8 w-8 items-center justify-center rounded-[3px] border border-board-line text-board-muted after:absolute after:-inset-1.5 sm:hidden ${open ? "invisible" : ""}`}>
+        className={`relative flex h-8 w-8 items-center justify-center rounded-[7px] border border-board-line text-board-muted after:absolute after:-inset-1.5 sm:hidden ${open ? "invisible" : ""}`}>
         <SearchIcon />
       </button>
-      <label className={`${open ? "fixed inset-x-3 top-0 z-40 flex" : "hidden"} h-11 items-center gap-2 rounded-[3px] border border-board-line bg-board-deep px-2.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp focus-within:border-board-muted sm:static sm:flex sm:h-8 sm:w-52 sm:bg-white/[0.06]`}>
+      <label className={`${open ? "fixed inset-x-3 top-0 z-40 flex" : "hidden"} h-11 items-center gap-2 rounded-[7px] border border-board-line bg-board-deep px-2.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp focus-within:border-board-muted sm:static sm:flex sm:h-8 sm:w-52 sm:bg-btn`}>
         <span className="sr-only">Find a team</span>
         <SearchIcon />
         <input ref={inputRef} type="search" value={q} placeholder="Find a team" autoComplete="off"
@@ -89,17 +89,17 @@ function TeamSearch({ teams }: { teams: FindTeam[] }) {
             else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
             else if (e.key === "Enter" && matches[active]) go(matches[active].id);
           }}
-          className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-board-muted" />
+          className="min-w-0 flex-1 bg-transparent text-sm text-board-bright outline-none placeholder:text-board-muted" />
       </label>
       {shown && (
         <ul id={listId} role="listbox" className="fixed inset-x-3 top-11 z-40 overflow-hidden rounded-md border border-board-line bg-board-deep py-1 shadow-[0_12px_32px_rgba(10,36,26,0.4)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1.5 sm:w-64">
           {matches.map((t, k) => (
             <li key={t.id} id={`${listId}-${k}`} role="option" aria-selected={k === active}>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => go(t.id)} onMouseEnter={() => setActive(k)}
-                className={`cond flex min-h-11 w-full items-center gap-2.5 px-3 text-left text-base font-bold text-white ${k === active ? "bg-white/[0.07]" : ""}`}>
-                <TeamLogo id={t.id} size="20px" />
+                className={`cond flex min-h-11 w-full items-center gap-2.5 px-3 text-left text-base font-bold text-board-bright ${k === active ? "bg-btn-hover" : ""}`}>
+                <TeamLogo id={t.id} dark size="20px" />
                 <span className="truncate">{t.name}</span>
-                {t.abbr && t.abbr.toLowerCase() !== t.name.toLowerCase() && <span className="ml-auto shrink-0 text-xs tracking-[0.06em] text-board-muted">{t.abbr}</span>}
+                {t.abbr && t.abbr.toLowerCase() !== t.name.toLowerCase() && <span className="ml-auto shrink-0 text-xs text-board-muted">{t.abbr}</span>}
               </button>
             </li>
           ))}

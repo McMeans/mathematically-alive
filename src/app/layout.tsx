@@ -1,18 +1,26 @@
 import type { Metadata } from "next";
-import { Public_Sans, Saira_Condensed } from "next/font/google";
+import { DM_Sans, JetBrains_Mono, Sofia_Sans_Semi_Condensed } from "next/font/google";
 import "./globals.css";
 import { siteUrl } from "./site";
 
-const publicSans = Public_Sans({
-  variable: "--font-public-sans",
+// Reading text.
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
 });
 
-// Board lettering and numbers.
-const saira = Saira_Condensed({
-  variable: "--font-saira",
+// Lettering: headings, labels, buttons, team names.
+const sofia = Sofia_Sans_Semi_Condensed({
+  variable: "--font-sofia",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["500", "600", "700", "800"],
+});
+
+// Numbers: odds, seeds, records on the board.
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
+  subsets: ["latin"],
+  weight: ["500", "700"],
 });
 
 export const metadata: Metadata = {
@@ -31,7 +39,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${publicSans.variable} ${saira.variable} antialiased`}>{children}</body>
+      <body className={`${dmSans.variable} ${sofia.variable} ${jetbrains.variable} antialiased`}>{children}</body>
     </html>
   );
 }

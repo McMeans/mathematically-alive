@@ -1,6 +1,7 @@
 "use client";
 // The Season Lab, design B: the stadium board. Header with what the last pick changed; the playoff field, the games
 // left and the conference races side by side (tabs on phones); a pinned team followed as you pick.
+import { FitName } from "@/app/FitName";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { conferenceShort, encodeLabBracket, labOddsChange, labShareCode, steadyLab, teamMatch, type BracketGame, type BracketSide, type LabBigGame, type LabBracketPicks, type LabConference, type LabFill, type LabLocks, type LabTeamOdds } from "@/core";
@@ -8,7 +9,7 @@ import type { LabRequest, LabResponse, LabView } from "@/app/lab.worker";
 import { ShareButton } from "@/app/explorer/Share";
 import { TeamLogo } from "@/app/explorer/Board";
 import { SiteBar, type FindTeam } from "@/app/SiteBar";
-import { BoardButton } from "@/app/BoardButton";
+import { BOARD_ACTION, BoardButton } from "@/app/BoardButton";
 import { Lit } from "@/app/Lit";
 import { Colophon } from "@/app/Colophon";
 
@@ -331,15 +332,23 @@ function useLab(initial: LabView) {
     reset: () => { setBracketState({ key: "", picks: {} }); update(none()); } };
 }
 
-type Tab = "field" | "games" | "races";
-type FieldView = "seeds" | "bracket" | "top25";
+/** The left pane: the projected field, the ranking or the conference races. */
+type LeftView = "seeds" | "top25" | "races";
+/** The right pane: the games left, or the playoff bracket. */
+type RightView = "season" | "playoff";
+/** Phones show one pane at a time, through five tabs. */
+const PHONE_TABS: { id: LeftView | RightView; label: string; pane: "left" | "right" }[] = [
+  { id: "seeds", label: "Seeds", pane: "left" }, { id: "top25", label: "Top 25", pane: "left" }, { id: "races", label: "Races", pane: "left" },
+  { id: "season", label: "Season", pane: "right" }, { id: "playoff", label: "Playoff", pane: "right" },
+];
 
 const PIN_ICON = <svg viewBox="0 0 16 16" aria-hidden className="h-3.5 w-3.5"><path d="M6 1.5h4l-.6 4.2 2.6 2.6v1.2H8.6V15H7.4V9.5H4V8.3l2.6-2.6z" fill="currentColor" /></svg>;
 
 export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, ranks, baseOdds, through, asOf }: Props) {
   const { locks, view, status, refining, note, fromLink, focus, canUndo, pickGame, pickTitle, pickBracket, bracketPicks, fill, undo, pin, reset, resetBracket, simulateBracket } = useLab(initial);
-  const [tab, setTab] = useState<Tab>("field");
-  const [fieldView, setFieldView] = useState<FieldView>("seeds");
+  const [left, setLeft] = useState<LeftView>("seeds");
+  const [right, setRight] = useState<RightView>("season");
+  const [pane, setPane] = useState<"left" | "right">("left");
   const pagedSet = useMemo(() => new Set(paged), [paged]);
   const name = (id: number) => names[id] ?? `Team ${id}`;
   const picks = count(locks);
@@ -358,18 +367,18 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
       <header className="board-dots sticky top-0 z-30 text-board-text lg:tall:static">
         <SiteBar current="lab" teams={focus !== null ? teamPage : "/"} lab="/lab" through={through} asOf={asOf} find={teams} />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 px-3.5 py-2.5 md:px-6 md:py-3.5">
-          <div className="hidden xl:block">
-            <h1 className="cond flex items-center gap-2.5 text-4xl font-extrabold leading-none text-white">Season Lab</h1>
-            <p className="mt-1 text-[13px] text-board-muted">Play out the rest of the season.</p>
+          <div className="hidden lg:block">
+            <h1 className="cond flex items-center gap-2.5 text-[32px] font-extrabold leading-none text-board-bright">Season Lab</h1>
+            <p className="mt-1 text-sm text-board-muted">Play out the rest of the season.</p>
           </div>
           <div aria-live="polite" className="order-5 flex min-w-0 flex-[1_0_100%] items-center border-t border-board-line pt-2.5 md:hidden">
             {!note && lines.length > 0 ? (
-              <p key={headline} title={headline} className="cond min-w-0 truncate motion-safe:animate-rise text-sm font-bold leading-none tracking-[0.03em] text-white">
+              <p key={headline} title={headline} className="cond min-w-0 truncate motion-safe:animate-rise text-sm font-bold leading-none text-board-bright">
                 {/* One rhythm: 6px after the label (its trailing letter-spacing taken back), 3px between a seed and its team. */}
                 {lines.map((l, i) => (
                   <span key={l.label}>
                     {i > 0 && <span aria-hidden className="mx-2 text-board-muted">·</span>}
-                    <span className={`mr-[calc(0.375rem-0.1em)] text-xs tracking-[0.1em] ${l.label === "In" || l.label === "Up" ? "text-root" : "text-drop"}`}>{l.label}</span>
+                    <span className={`mr-[calc(0.375rem-0.1em)] text-xs ${l.label === "In" || l.label === "Up" ? "text-root" : "text-drop"}`}>{l.label}</span>
                     {l.teams.map((t, k) => (
                       <span key={k}>{k > 0 && <span className="mr-1 text-board-muted">,</span>}{t.seed !== null && <span className="mr-[3px] text-[0.74em] text-board-muted">{t.seed}</span>}{t.name}</span>
                     ))}
@@ -378,29 +387,29 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
                 ))}
               </p>
             ) : (
-              <span key={headline || idle} className={`min-w-0 truncate motion-safe:animate-rise text-sm ${note ? "cond font-bold text-lamp" : headline ? "text-white" : "text-board-muted"}`}>{headline || idle}</span>
+              <span key={headline || idle} className={`min-w-0 truncate motion-safe:animate-rise text-sm ${note ? "cond font-bold text-lamp" : headline ? "text-board-bright" : "text-board-muted"}`}>{headline || idle}</span>
             )}
           </div>
           <div aria-live="polite" className="hidden min-w-0 md:block md:flex-1">
             {headline ? (
               <div key={headline} className="motion-safe:animate-rise">
-                <small className="cond block text-xs font-bold tracking-[0.1em] text-board-muted">{note ? "Note" : "Field change"}</small>
+                <small className="cond block text-xs font-bold text-board-muted">{note ? "Note" : "Field change"}</small>
                 {!note && lines.length > 0 ? lines.map((l) => (
-                  <p key={l.label} title={headline} className="cond flex min-w-0 items-baseline gap-2 text-lg font-bold leading-[1.2] tracking-[0.03em] text-white">
-                    <span className={`w-9 shrink-0 text-xs tracking-[0.1em] ${l.label === "In" || l.label === "Up" ? "text-root" : "text-drop"}`}>{l.label}</span>
+                  <p key={l.label} title={headline} className="cond flex min-w-0 items-baseline gap-2 text-lg font-bold leading-[1.2] text-board-bright">
+                    <span className={`w-9 shrink-0 text-xs ${l.label === "In" || l.label === "Up" ? "text-root" : "text-drop"}`}>{l.label}</span>
                     <span className="truncate">{l.teams.map((t, k) => (
                       <span key={k}>{k > 0 && " · "}{t.seed !== null && <span className="mr-1 text-[0.74em] text-board-muted">{t.seed}</span>}{t.name}</span>
                     ))}{l.more > 0 && <span className="text-board-muted"> +{l.more}</span>}</span>
                   </p>
-                )) : <b title={headline} className="cond line-clamp-2 text-xl font-bold leading-[1.15] tracking-[0.03em] text-lamp">{headline}</b>}
+                )) : <b title={headline} className="cond line-clamp-2 text-xl font-bold leading-[1.15] text-board-bright">{headline}</b>}
               </div>
             ) : <span className="text-[15px] text-board-muted">{idle}</span>}
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2.5 md:flex-none">
-            <Lit value={String(picks)} className="text-[30px] text-white md:text-[40px]" />
-            <span className="cond text-sm font-bold leading-tight tracking-[0.06em] text-board-muted">
-              Picks
-              <span className={`block font-sans text-xs font-medium normal-case tracking-normal ${refining ? "text-lamp" : "hidden md:block"}`}>{status || view.summary.split(" · ").at(-1)}</span>
+            <Lit value={String(picks)} className="text-[30px] text-board-bright md:text-[40px]" />
+            <span className="cond text-sm font-bold leading-tight text-board-muted">
+              Season picks
+              <span className={`block font-sans text-xs font-medium ${refining ? "text-lamp" : "hidden md:block"}`}>{status || view.summary.split(" · ").at(-1)}</span>
             </span>
           </div>
           <div className="flex gap-1.5">
@@ -409,44 +418,83 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
             <ShareButton board label="Share" link={labLink} className={picks === 0 && Object.keys(bracketPicks).length === 0 ? "opacity-55" : ""} />
           </div>
         </div>
-        {focus !== null && now && before && (
-          <div className="hidden items-center gap-5 border-t border-board-line bg-board-deep px-6 py-1.5 md:flex">
-            <span className="cond flex items-center gap-1.5 text-lg font-extrabold text-white"><span className="text-lamp">{PIN_ICON}</span><TeamLogo id={focus} /> {name(focus)}</span>
-            <PinOdds label="Playoff" before={before.playoffText} after={now.playoffText} up={(now.playoff ?? 0) > (before.playoff ?? 0)} />
-            {now.titleGame !== null && <PinOdds label={now.raceLabel} before={before.titleGameText} after={now.titleGameText} up={(now.titleGame ?? 0) > (before.titleGame ?? 0)} />}
-            <span className="flex-1" />
-            <Link href={teamPage} className="inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-semibold text-board-text hover:text-white lg:min-h-0">{name(focus)}’s page <span className="text-lamp">→</span></Link>
-            <button type="button" onClick={unpin} aria-label={`Unpin ${name(focus)}`} className="flex h-11 w-11 items-center justify-center rounded-[3px] text-board-muted lg:h-[30px] lg:w-[30px] hover:bg-white/[0.07] hover:text-white">
-              <svg viewBox="0 0 16 16" aria-hidden className="h-3.5 w-3.5"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-            </button>
-          </div>
-        )}
-        <div role="tablist" aria-label="Season Lab" className="flex border-t border-board-line px-3.5 md:px-6 lg:tall:hidden">
-          {(["field", "games", "races"] as const).map((t) => (
-            <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => { setTab(t); window.scrollTo(0, 0); }}
-              className={`cond h-11 flex-1 border-b-[3px] text-base transition-colors duration-200 font-bold tracking-[0.04em] ${tab === t ? "border-lamp text-white" : "border-transparent text-board-muted hover:text-white"}`}>
-              {t === "field" ? "Field" : t === "games" ? "Games" : "Races"}
-            </button>
-          ))}
+        {/* The pinned team, followed as you pick; or a way to pin one. */}
+        <div className="hidden min-h-14 items-center gap-5 border-t border-board-line bg-board-deep px-6 py-2 md:flex">
+          {focus !== null && now && before ? (
+            <>
+              <span className="cond flex items-center gap-2 text-[19px] font-bold text-board-bright"><TeamLogo id={focus} dark size="22px" />{name(focus)}</span>
+              <PinOdds label="Playoff" before={before.playoffText} after={now.playoffText} change={labOddsChange(before.playoff, now.playoff)} />
+              {now.titleGame !== null && <PinOdds label={now.raceLabel} before={before.titleGameText} after={now.titleGameText} change={labOddsChange(before.titleGame, now.titleGame)} />}
+              <span className="flex-1" />
+              <Link href={teamPage} className={`${BOARD_ACTION} border-board-line bg-btn text-board-bright hover:bg-btn-hover`}>{abbrs[focus] ?? name(focus)} path</Link>
+              <PinPicker teams={teams} label="Pin another" onPin={pin} />
+              <button type="button" onClick={unpin} aria-label={`Unpin ${name(focus)}`} title="Unpin" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-[7px] text-board-muted hover:bg-btn-hover hover:text-board-bright">
+                <svg viewBox="0 0 16 16" aria-hidden className="h-4 w-4"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-sm text-board-muted">No team pinned. Pin one to follow its odds as you pick.</span>
+              <span className="flex-1" />
+              <PinPicker teams={teams} label="Pin a team" onPin={pin} />
+            </>
+          )}
+        </div>
+        <div role="tablist" aria-label="Season Lab" className="flex border-t border-board-line px-1.5 md:px-4 lg:tall:hidden">
+          {PHONE_TABS.map((t) => {
+            const on = t.pane === pane && (t.pane === "left" ? left === t.id : right === t.id);
+            return (
+              <button key={t.id} role="tab" type="button" aria-selected={on}
+                onClick={() => { setPane(t.pane); if (t.pane === "left") setLeft(t.id as LeftView); else setRight(t.id as RightView); window.scrollTo(0, 0); }}
+                className={`cond h-11 flex-1 border-b-[3px] text-[15px] font-bold transition-colors duration-200 ${on ? "border-lamp text-board-bright" : "border-transparent text-board-muted hover:text-board-bright"}`}>
+                {t.label}
+              </button>
+            );
+          })}
         </div>
       </header>
 
-      {/* A 24-team bracket's five rounds need a wider field pane: from xl it takes the room from the games pane. */}
-      <div className={`grid flex-1 grid-cols-[minmax(0,1fr)] lg:tall:min-h-0 lg:tall:grid-cols-[minmax(320px,380px)_minmax(0,1fr)_300px] ${fieldView === "bracket" && (view.playoff?.field.length ?? 0) > 12 ? "xl:tall:grid-cols-[minmax(460px,520px)_minmax(0,1fr)_300px]" : ""} ${focus !== null ? "pb-24 md:pb-0" : ""}`}>
-        <section aria-labelledby="field-h" className={`scroll-thin motion-safe:animate-rise bg-paper p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto lg:tall:border-r lg:tall:border-rule ${tab === "field" ? "" : "hidden"}`}>
-          <Field view={view} ranks={ranks} fieldView={fieldView} setFieldView={setFieldView} name={name} abbr={(id) => abbrs[id] ?? name(id)} focus={focus} focusOdds={now}
-            picked={bracketPicks} onPick={(g, w) => view.playoff && pickBracket(view.playoff.bracket, g, w)} onResetBracket={resetBracket} onSimulateBracket={simulateBracket} />
+      {/* Two panes: the field, ranking or races on the left; the games left or the bracket on the right, the same
+          widths for both. Phones show one at a time. */}
+      <div className={`grid flex-1 grid-cols-[minmax(0,1fr)] lg:tall:min-h-0 lg:tall:grid-cols-[380px_minmax(0,1fr)] ${focus !== null ? "pb-24 md:pb-0" : ""}`}>
+        <section aria-label="Field, ranking and races" className={`scroll-thin motion-safe:animate-rise bg-paper p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto lg:tall:border-r lg:tall:border-rule ${pane === "left" ? "" : "hidden"}`}>
+          <div className="mb-4 hidden lg:tall:block">
+            <Seg label="Left pane" value={left} onChange={setLeft} options={[{ id: "seeds", label: "CFP Seeds" }, { id: "top25", label: "Top 25" }, { id: "races", label: "Races" }]} />
+          </div>
+          {left === "races" ? (
+            <MarksContext.Provider value={ranks}>
+              <Races conferences={view.conferences} name={name} paged={pagedSet} focus={focus} />
+            </MarksContext.Provider>
+          ) : (
+            <Field view={view} ranks={ranks} fieldView={left} name={name} abbr={(id) => abbrs[id] ?? name(id)} focus={focus} focusOdds={now} />
+          )}
         </section>
-        <section aria-labelledby="games-h" className={`scroll-thin motion-safe:animate-rise p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto ${tab === "games" ? "" : "hidden"}`}>
-          <MarksContext.Provider value={ranks}>
-          <Games games={games} picked={locks.games} titles={locks.titles} conferences={view.conferences} name={name} abbr={(id) => abbrs[id] ?? name(id)}
-            onPick={pickGame} onTitle={pickTitle} open={view.open} onFill={fill} big={bigGames} focus={focus} focusConference={focusConference} teams={teams} />
-          </MarksContext.Provider>
-        </section>
-        <section aria-labelledby="races-h" className={`scroll-thin motion-safe:animate-rise bg-paper p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto lg:tall:border-l lg:tall:border-rule ${tab === "races" ? "" : "hidden"}`}>
-          <MarksContext.Provider value={ranks}>
-            <Races conferences={view.conferences} name={name} paged={pagedSet} focus={focus} />
-          </MarksContext.Provider>
+        <section aria-label="Games and bracket" className={`scroll-thin motion-safe:animate-rise p-3.5 pb-10 md:p-5 lg:tall:block lg:tall:overflow-y-auto ${pane === "right" ? "" : "hidden"}`}>
+          <div className="mb-4 hidden max-w-sm lg:tall:block">
+            <Seg label="Right pane" value={right} onChange={setRight} options={[{ id: "season", label: "Regular season" }, { id: "playoff", label: "Playoff" }]} />
+          </div>
+          {right === "season" ? (
+            <MarksContext.Provider value={ranks}>
+              <Games games={games} picked={locks.games} titles={locks.titles} conferences={view.conferences} name={name} abbr={(id) => abbrs[id] ?? name(id)}
+                onPick={pickGame} onTitle={pickTitle} open={view.open} onFill={fill} big={bigGames} focus={focus} focusConference={focusConference} />
+            </MarksContext.Provider>
+          ) : view.playoff ? (
+            <>
+              <PaneHeading id="bracket-h" right={
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={simulateBracket} disabled={Object.keys(bracketPicks).length >= view.playoff.bracket.length} className={PANE_ACTION}>Simulate</button>
+                  <button type="button" onClick={resetBracket} disabled={Object.keys(bracketPicks).length === 0}
+                    className={`${PANE_ACTION} ${Object.keys(bracketPicks).length > 0 ? "!border-lamp !bg-lamp !text-plate-ink hover:!bg-lamp-hover" : ""}`}>Reset</button>
+                  <ShareButton label="Share bracket" link={labLink} />
+                </div>
+              }>Bracket</PaneHeading>
+              <p className="mb-3 text-[13px] text-ink-muted">The projected field, seeded. Tap a team to move it on, or simulate the rest.</p>
+              <div className="motion-safe:animate-rise">
+                <Bracket games={view.playoff.bracket} picked={bracketPicks} abbr={(id) => abbrs[id] ?? name(id)} name={name}
+                  onPick={(g, w) => view.playoff && pickBracket(view.playoff.bracket, g, w)} />
+              </div>
+            </>
+          ) : <p className="text-sm text-ink-muted">This season&rsquo;s playoff isn&rsquo;t simulated.</p>}
         </section>
       </div>
 
@@ -457,11 +505,28 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
   );
 }
 
-function PinOdds({ label, before, after, up }: { label: string; before: string; after: string; up: boolean }) {
+/** One of the pinned team's odds in the strip: the number, and what the picks moved it by (green up, red down). */
+function PinOdds({ label, before, after, change }: { label: string; before: string; after: string; change: string | null }) {
   return (
-    <span className="cond flex items-baseline gap-1.5 whitespace-nowrap text-[19px] font-extrabold text-white">
-      <small className="text-xs font-bold tracking-[0.08em] text-board-muted">{label}</small>
-      {before === after ? <b>{after}</b> : <><s className="text-[15px] font-bold text-board-muted">{before}</s><span aria-hidden className="text-[13px] text-board-muted">→</span><b className={up ? "text-root" : "text-drop"}>{after}</b></>}
+    <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+      <small className="cond text-[13px] font-semibold text-board-muted">{label}</small>
+      {before !== after && <s className="plate text-sm text-board-muted">{before}</s>}
+      <b className="plate text-[19px] text-board-bright">{after}</b>
+      {before !== after && change && <em className={`plate text-sm not-italic ${change.startsWith("+") ? "text-root" : "text-drop"}`}>{change}</em>}
+    </span>
+  );
+}
+
+/** A team to pin, from every team with a page: a native list laid invisibly over the button, so phones get the OS picker. */
+function PinPicker({ teams, label, onPin }: { teams: FindTeam[]; label: string; onPin: (team: number) => void }) {
+  const sorted = useMemo(() => [...teams].sort((a, b) => a.name.localeCompare(b.name)), [teams]);
+  return (
+    <span className={`${BOARD_ACTION} relative border-board-line bg-btn text-board-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp hover:bg-btn-hover`}>
+      {label}
+      <select aria-label={label} value="" onChange={(e) => e.target.value && onPin(Number(e.target.value))} className="absolute inset-0 cursor-pointer opacity-0">
+        <option value="" disabled>Pick a team</option>
+        {sorted.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
     </span>
   );
 }
@@ -480,10 +545,10 @@ function Dock({ team, name, abbr, before, now, teamPage, onUnpin }: { team: numb
   const delta = (a: number | null, b: number | null) => labOddsChange(a, b);
   const dp = delta(before.playoff, now.playoff), dt = delta(before.titleGame, now.titleGame);
   return (
-    <div className="fixed inset-x-2.5 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-md bg-board text-white shadow-[0_8px_24px_rgba(10,36,26,0.35),0_1px_3px_rgba(10,36,26,0.3)] md:hidden">
+    <div className="board-dots fixed inset-x-2.5 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-[10px] text-board-bright shadow-[0_8px_24px_rgba(10,36,26,0.35),0_1px_3px_rgba(10,36,26,0.3)] md:hidden">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left ${bump ? "bump" : ""}`}>
         <span className="text-lamp">{PIN_ICON}</span>
-        <TeamLogo id={team} size="24px" />
+        <TeamLogo id={team} dark size="24px" />
         <span className="cond text-lg font-extrabold">{abbr}</span>
         <DockNum label="Playoff" value={now.playoffText} delta={dp} />
         {now.titleGame !== null && <DockNum label={now.raceLabel} value={now.titleGameText} delta={dt} />}
@@ -493,8 +558,8 @@ function Dock({ team, name, abbr, before, now, teamPage, onUnpin }: { team: numb
         <div className="border-t border-board-line px-3 pb-3 motion-safe:animate-rise">
           <p className="my-2.5 text-[13px] text-board-text">{name} before your picks: playoff {before.playoffText}{before.titleGame !== null && `, ${before.raceLabel === "Title game" ? "title game" : before.raceLabel} ${before.titleGameText}`}.</p>
           <div className="flex gap-2">
-            <Link href={teamPage} className="cond flex h-11 flex-1 items-center justify-center rounded-[3px] border border-board-line text-base font-bold tracking-[0.04em]">{name}’s page <span className="ml-1.5 text-lamp">→</span></Link>
-            <button type="button" onClick={onUnpin} className="cond h-11 flex-1 rounded-[3px] border border-board-line text-base font-bold tracking-[0.04em]">Unpin</button>
+            <Link href={teamPage} className="cond flex h-11 flex-1 items-center justify-center rounded-[7px] border border-board-line text-base font-bold">{name}’s page <span className="ml-1.5 text-lamp">→</span></Link>
+            <button type="button" onClick={onUnpin} className="cond h-11 flex-1 rounded-[7px] border border-board-line text-base font-bold">Unpin</button>
           </div>
         </div>
       )}
@@ -505,7 +570,7 @@ function Dock({ team, name, abbr, before, now, teamPage, onUnpin }: { team: numb
 function DockNum({ label, value, delta }: { label: string; value: string; delta: string | null }) {
   return (
     <span className="ml-1.5 grid grid-cols-[auto_auto] items-baseline gap-x-1">
-      <small className="cond col-span-2 text-[11px] font-bold tracking-[0.08em] text-board-muted">{label}</small>
+      <small className="cond col-span-2 text-[11px] font-bold text-board-muted">{label}</small>
       <b className="plate text-[22px]">{value}</b>
       {delta && <em className={`cond text-sm font-bold not-italic ${delta.startsWith("+") ? "text-root" : "text-drop"}`}>{delta}</em>}
     </span>
@@ -549,11 +614,14 @@ function useFlip<T extends HTMLElement>() {
   return ref;
 }
 
+/** A plain action on the page ground, beside a pane's heading: the bracket's Simulate and Reset, sized like Share. */
+const PANE_ACTION = "cond press flex min-h-11 shrink-0 items-center rounded-[7px] border border-rule bg-board-deep px-3 text-[15px] font-bold text-ink hover:bg-btn-hover disabled:opacity-45 lg:min-h-10";
+
 /** A heading for one of the three panes. */
 function PaneHeading({ id, children, right }: { id: string; children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2.5">
-      <h2 id={id} className="cond text-[26px] font-extrabold leading-tight">{children}</h2>
+      <h2 id={id} className="cond text-[26px] font-extrabold leading-tight text-ink">{children}</h2>
       {right}
     </div>
   );
@@ -561,10 +629,10 @@ function PaneHeading({ id, children, right }: { id: string; children: ReactNode;
 
 function Seg<T extends string>({ options, value, onChange, label }: { options: { id: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1">
+    <div role="group" aria-label={label} className="seg">
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={`cond press h-11 flex-1 whitespace-nowrap rounded-[2px] border px-3 text-[15px] font-bold tracking-[0.04em] lg:h-[34px] ${value === o.id ? "border-board bg-board text-white" : "border-rule bg-white text-ink-soft"}`}>
+          className="cond press h-11 flex-1 whitespace-nowrap px-3 text-base font-bold lg:h-9">
           {o.label}
         </button>
       ))}
@@ -573,9 +641,9 @@ function Seg<T extends string>({ options, value, onChange, label }: { options: {
 }
 
 /** The projected field (seeds), its bracket, or the projected top 25. */
-function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusOdds, picked, onPick, onResetBracket, onSimulateBracket }: {
-  view: LabView; ranks: Record<number, string>; fieldView: FieldView; setFieldView: (v: FieldView) => void; name: (id: number) => string; abbr: (id: number) => string;
-  focus: number | null; focusOdds: LabTeamOdds | null; picked: Record<number, number>; onPick: (gameIndex: number, winner: number) => void; onResetBracket: () => void; onSimulateBracket: () => void;
+function Field({ view, ranks, fieldView, name, abbr, focus, focusOdds }: {
+  view: LabView; ranks: Record<number, string>; fieldView: "seeds" | "top25"; name: (id: number) => string; abbr: (id: number) => string;
+  focus: number | null; focusOdds: LabTeamOdds | null;
 }) {
   const p = view.playoff;
   // Seeds that skip the first round: the top 8 of 24, the top 4 of 12.
@@ -596,7 +664,7 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
     });
   };
   const row = (r: LabView["live"][number], tag?: string) => (
-    <FieldRow key={r.teamId} flip={`t${r.teamId}`} seed={r.rank} lit={inField.has(r.teamId)} id={r.teamId} name={name(r.teamId)} record={view.records[r.teamId]} me={r.teamId === focus}
+    <FieldRow key={r.teamId} flip={`t${r.teamId}`} seed={r.rank} id={r.teamId} name={name(r.teamId)} abbr={abbr(r.teamId)} record={view.records[r.teamId]} me={r.teamId === focus}
       odds={r.change > 0 ? `▲${r.change}` : r.change < 0 ? `▼${-r.change}` : ""} tone={r.change > 0 ? "text-root" : "text-drop"}
       tag={tag ?? (r.committeeRank === null && r.rank <= view.live.length ? "Unranked" : undefined)} />
   );
@@ -604,20 +672,16 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
   const pinnedBelow = focus === null || view.live.some((r) => r.teamId === focus) ? null : view.liveAll.find((r) => r.teamId === focus) ?? null;
   return (
     <>
-      <PaneHeading id="field-h" right={
-        <div className="w-full">
-          <Seg label="Show" value={fieldView} onChange={setFieldView} options={[{ id: "seeds", label: "Seeds" }, { id: "bracket", label: "Bracket" }, { id: "top25", label: "Top 25" }]} />
-        </div>
-      }>{p?.heading ?? "Playoff field"}</PaneHeading>
+      <PaneHeading id="field-h">{fieldView === "top25" ? "Top 25" : p?.heading ?? "Playoff field"}</PaneHeading>
       <p className="mb-3 text-[13px] text-ink-muted">Our model, not the committee.</p>
       {fieldView === "seeds" && p && (
         <div ref={flip} className="motion-safe:animate-rise">
-          <div className="rounded bg-board-deep py-1.5 text-board-text">
-            <p className="cond flex justify-between px-3.5 pb-1 pt-1.5 text-xs font-bold tracking-[0.08em] text-board-muted">Byes<span>Chance in</span></p>
+          <div className="rounded-[10px] border border-board-line bg-board-deep py-1.5 text-board-text">
+            <p className="cond flex justify-between px-3.5 pb-1 pt-1.5 text-[13px] font-semibold text-board-muted">Byes<span>Chance in</span></p>
             {p.field.map((s, k) => (
               <div key={s.teamId}>
-                {k === byes && <><div className="mx-3.5 my-1.5 h-px bg-board-line" /><p className="cond px-3.5 pb-1 text-xs font-bold tracking-[0.08em] text-board-muted">First round</p></>}
-                <FieldRow flip={`t${s.teamId}`} seed={s.seed} lit={k < byes} id={s.teamId} rank={ranks[s.teamId]} name={name(s.teamId)} record={view.records[s.teamId]} odds={pct(s.teamId)} me={s.teamId === focus} bid={s.tag} />
+                {k === byes && <><div className="mx-3.5 mb-1.5 mt-2 h-px bg-board-line" /><p className="cond px-3.5 pb-1 text-[13px] font-semibold text-board-muted">First round</p></>}
+                <FieldRow flip={`t${s.teamId}`} seed={s.seed} id={s.teamId} rank={ranks[s.teamId]} name={name(s.teamId)} abbr={abbr(s.teamId)} record={view.records[s.teamId]} odds={pct(s.teamId)} me={s.teamId === focus} bid={s.tag} />
               </div>
             ))}
           </div>
@@ -625,11 +689,11 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
             <>
               <h3 className="cond mb-0.5 mt-4 text-[17px] font-extrabold">{p.bubbleTitle}</h3>
               <p className="mb-2 text-[13px] text-ink-muted">{p.bubbleNote}</p>
-              <div className="rounded bg-board-deep py-1.5">
-                {p.bubble.map((b) => <FieldRow key={b.teamId} flip={`t${b.teamId}`} id={b.teamId} rank={ranks[b.teamId]} name={name(b.teamId)} record={view.records[b.teamId]} odds={pct(b.teamId)} me={b.teamId === focus} />)}
+              <div className="rounded-[10px] border border-board-line bg-board-deep py-1.5">
+                {p.bubble.map((b) => <FieldRow key={b.teamId} flip={`t${b.teamId}`} id={b.teamId} rank={ranks[b.teamId]} name={name(b.teamId)} abbr={abbr(b.teamId)} record={view.records[b.teamId]} odds={pct(b.teamId)} me={b.teamId === focus} />)}
                 {focus !== null && focusOdds && !inField.has(focus) && !onBubble.has(focus) && !p.g6?.teams.some((t) => t.teamId === focus) && (
                   <div className="mt-1 border-t border-dashed border-board-line pt-1">
-                    <FieldRow flip={`t${focus}`} id={focus} rank={ranks[focus]} name={name(focus)} record={view.records[focus]} odds={focusOdds.playoffText} me tag="Pinned" />
+                    <FieldRow flip={`t${focus}`} id={focus} rank={ranks[focus]} name={name(focus)} abbr={abbr(focus)} record={view.records[focus]} odds={focusOdds.playoffText} me tag="Pinned" />
                   </div>
                 )}
               </div>
@@ -639,9 +703,9 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
             <>
               <h3 className="cond mb-0.5 mt-4 text-[17px] font-extrabold">{p.g6.title}</h3>
               <p className="mb-2 text-[13px] text-ink-muted">{p.g6.note}</p>
-              <div className="rounded bg-board-deep py-1.5">
+              <div className="rounded-[10px] border border-board-line bg-board-deep py-1.5">
                 {p.g6.teams.map((t) => (
-                  <FieldRow key={t.teamId} flip={`g${t.teamId}`} id={t.teamId} rank={ranks[t.teamId]} name={name(t.teamId)}
+                  <FieldRow key={t.teamId} flip={`g${t.teamId}`} id={t.teamId} rank={ranks[t.teamId]} name={name(t.teamId)} abbr={abbr(t.teamId)}
                     record={view.records[t.teamId]} odds={pct(t.teamId)} me={t.teamId === focus} />
                 ))}
               </div>
@@ -649,11 +713,10 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
           )}
         </div>
       )}
-      {fieldView === "bracket" && p && <div className="motion-safe:animate-rise"><Bracket games={p.bracket} picked={picked} abbr={abbr} name={name} onPick={onPick} onReset={onResetBracket} onSimulate={onSimulateBracket} /></div>}
       {fieldView === "top25" && (
         <div ref={flipRanks} className="motion-safe:animate-rise">
-          <p className="mb-2 text-[13px] text-ink-muted">The committee&rsquo;s latest ranking, moved by results since and your picks. Arrows show the move from the current ranking. Amber numbers are in the field.</p>
-          <div className="rounded bg-board-deep py-1.5">
+          <p className="mb-2 text-[13px] text-ink-muted">The committee&rsquo;s latest ranking, moved by results since and your picks. Arrows show the move from the current ranking.</p>
+          <div className="rounded-[10px] border border-board-line bg-board-deep py-1.5">
             {view.live.map((r) => row(r))}
             {!all && pinnedBelow && (
               <div className="mt-1 border-t border-dashed border-board-line pt-1">
@@ -673,31 +736,32 @@ function Field({ view, ranks, fieldView, setFieldView, name, abbr, focus, focusO
   );
 }
 
-/** A dashed line with a centred amber control that opens or folds the whole ranking. */
+/** A dashed line with a centred control that opens or folds the whole ranking. */
 function RankToggle({ id, open, label, name, onClick }: { id?: string; open: boolean; label: string; name?: string; onClick: () => void }) {
   return (
     <button id={id} type="button" aria-expanded={open} aria-label={name} onClick={onClick}
-      className="cond group mx-3.5 mb-1 mt-1.5 flex min-h-11 w-[calc(100%-1.75rem)] items-center gap-2 lg:min-h-0 text-xs font-bold tracking-[0.08em] text-lamp">
+      className="cond group mx-3.5 mb-1 mt-1.5 flex min-h-11 w-[calc(100%-1.75rem)] items-center gap-2 lg:min-h-0 text-[13px] font-semibold text-board-bright">
       <span className="flex-1 border-t border-dashed border-board-line" />
-      <span className="group-hover:underline">{label}</span>
+      <span className="underline decoration-board-muted underline-offset-2 group-hover:decoration-board-bright">{label}</span>
       <span className="flex-1 border-t border-dashed border-board-line" />
     </button>
   );
 }
 
-/** A team on the board. `bid`: the automatic bid it holds, under its seed as the team page's race card marks it ("SEC", "G6"). */
-function FieldRow({ flip, seed, lit, id, rank, name, record, odds, me, tag, tone, bid }: { flip?: string; seed?: number; lit?: boolean; id: number; rank?: string; name: string; record?: string; odds: string; me?: boolean; tag?: string; tone?: string; bid?: string | null }) {
+/**
+ * A team in a pane's list: seed (or rank), logo, name with its rank and record, then its odds. `bid`: the automatic bid
+ * it holds ("SEC", "G6"), as a tag right after the record. Rows stay one line: a name that would wrap gives way to the
+ * team's abbreviation.
+ */
+function FieldRow({ flip, seed, id, rank, name, abbr, record, odds, me, tag, tone, bid }: { flip?: string; seed?: number; id: number; rank?: string; name: string; abbr?: string; record?: string; odds: string; me?: boolean; tag?: string; tone?: string; bid?: string | null }) {
   return (
-    <div data-flip={flip} className={`grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-2.5 px-3.5 py-1.5 transition-colors duration-300 ${me ? "bg-lamp/10" : ""}`}>
-      <span className="flex flex-col items-center gap-0.5">
-        <Lit value={seed === undefined ? "" : String(seed)} className={`text-center text-[22px] ${lit ? "text-lamp" : "text-board-muted"}`} />
-        {bid && <span title="Automatic bid" className="cond text-[9.5px] font-bold leading-none tracking-[0.06em] text-board-text">{bid}</span>}
+    <div data-flip={flip} className={`grid min-h-[34px] grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-2.5 px-3.5 py-1 transition-colors duration-300 ${me ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : ""}`}>
+      <Lit value={seed === undefined ? "" : String(seed)} className={`text-right text-[17px] ${me ? "text-lamp" : "text-board-text"}`} />
+      <span className={`@container cond flex min-w-0 items-center gap-1.5 text-[17px] font-bold ${me ? "text-lamp" : "text-board-bright"}`}>
+        <TeamLogo id={id} dark={false} size="18px" />
+        <FitName name={name} abbr={abbr} rank={rank} record={record} bid={bid ?? tag ?? null} />
       </span>
-      <span className="cond flex min-w-0 items-center gap-1.5 truncate text-[19px] font-bold text-white">
-        <TeamLogo id={id} /> <span className="truncate">{rank && <span className="mr-1 text-[0.74em] font-bold text-board-muted">{rank}</span>}{name}{record && <span className="ml-1.5 font-sans text-[12px] font-semibold text-board-muted">{record}</span>}</span>
-        {tag && <i className="ml-1 font-sans text-[11px] font-semibold not-italic tracking-[0.06em] text-lamp">{tag}</i>}
-      </span>
-      <Lit value={odds} className={`text-[22px] ${tone ?? (me ? "text-lamp" : "text-white")}`} />
+      <Lit value={odds} className={`text-[15px] ${tone ?? (me ? "text-lamp" : "text-board-bright")}`} />
     </div>
   );
 }
@@ -707,12 +771,13 @@ const SHORT_ROUND: Record<BracketGame["round"], string> = { "First round": "Roun
 
 /**
  * The bracket, a column per round, each game level with the games that feed it: a first-round game beside the
- * quarterfinal its winner plays in, a semifinal centred on its two quarterfinals. Any known team can be picked to win,
- * even before its opponent is.
+ * quarterfinal its winner plays in, a semifinal centred on its two quarterfinals. Lines join each game to the one its
+ * winner plays in, emerald once that game is picked; the champion sits under the final. Any known team can be picked
+ * to win, even before its opponent is.
  */
-function Bracket({ games, picked, abbr, name, onPick, onReset, onSimulate }: {
+function Bracket({ games, picked, abbr, name, onPick }: {
   games: BracketGame[]; picked: Record<number, number>; abbr: (id: number) => string; name: (id: number) => string;
-  onPick: (gameIndex: number, winner: number) => void; onReset: () => void; onSimulate: () => void;
+  onPick: (gameIndex: number, winner: number) => void;
 }) {
   // A picked winner carries its seed into the next round.
   const seedOf = new Map(games.flatMap((g) => [g.a, g.b]).flatMap((s) => ("teamId" in s ? [[s.teamId, s.seed] as const] : [])));
@@ -724,7 +789,8 @@ function Bracket({ games, picked, abbr, name, onPick, onReset, onSimulate }: {
     if ("teamId" in s) return "";
     const g = byIndex.get(s.winnerOf);
     const a = g && known(g.a), b = g && known(g.b);
-    return a && b ? `${abbr(a.teamId)}/${abbr(b.teamId)}` : "TBD";
+    if (!a || !b) return "TBD";
+    return <FitName center name={`${name(a.teamId)} / ${name(b.teamId)}`} abbr={`${abbr(a.teamId)}/${abbr(b.teamId)}`} />;
   };
   const rounds = [...new Set(games.map((g) => g.round))];
   // Rows, walked down from the final: a game fed by two games spans their rows; one with a team already in it (a
@@ -744,56 +810,83 @@ function Bracket({ games, picked, abbr, name, onPick, onReset, onSimulate }: {
     place.set(g.index, at);
     return at;
   };
-  walk(games[games.length - 1]);
-  const champion = picked[games[games.length - 1].index] as number | undefined;
+  const final = games[games.length - 1];
+  walk(final);
+  const champion = picked[final.index] as number | undefined;
+
+  // The lines, measured from the laid-out games: out of a game's right edge at its middle, across half the gap, then
+  // up or down to the middle of the game it feeds. Remeasured whenever the box resizes (fonts, the pane, a phone turn).
+  const box = useRef<HTMLDivElement>(null);
+  const cells = useRef(new Map<number, HTMLDivElement>());
+  const [wires, setWires] = useState<{ key: number; d: string }[]>([]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const origin = el.getBoundingClientRect();
+      const mid = (r: DOMRect) => r.top - origin.top + r.height / 2;
+      const next: { key: number; d: string }[] = [];
+      for (const g of games) {
+        const to = cells.current.get(g.index)?.getBoundingClientRect();
+        if (!to) continue;
+        for (const s of [g.a, g.b]) {
+          if (!("winnerOf" in s)) continue;
+          const from = cells.current.get(s.winnerOf)?.getBoundingClientRect();
+          if (!from) continue;
+          const x1 = from.right - origin.left, x2 = to.left - origin.left, xm = (x1 + x2) / 2;
+          next.push({ key: s.winnerOf, d: `M${x1} ${mid(from)}H${xm}V${mid(to)}H${x2}` });
+        }
+      }
+      setWires(next);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [games]);
+
   const slot = (g: BracketGame, k: ReturnType<typeof known>, s: BracketSide, other: ReturnType<typeof known>) => {
-    if (!k) return <div className="flex h-11 min-w-0 items-center justify-center truncate rounded-[3px] border border-dashed border-board-line px-0.5 text-[10.5px] lg:h-7 text-board-muted">{feed(s)}</div>;
+    if (!k) return <div className="flex h-11 min-w-0 items-center justify-center truncate rounded-[7px] border border-dashed border-board-line bg-board-deep px-0.5 text-[10.5px] lg:h-7 text-board-muted">{feed(s)}</div>;
     const on = picked[g.index] === k.teamId;
-    const label = <><span className={`w-3.5 shrink-0 text-center text-[11px] ${on ? "text-plate-ink/70" : "text-board-muted"}`}>{k.seed ?? ""}</span><TeamLogo id={k.teamId} dark={!on} size="14px" /><b className="truncate">{abbr(k.teamId)}</b></>;
-    const base = "cond press flex h-11 min-w-0 items-center gap-1 rounded-[3px] border px-0.5 text-[13px] font-bold lg:h-7";
-    if (g.result) return <div className={`${base} border-board-line text-white`}>{label}</div>;
+    const label = <><span className={`w-3.5 shrink-0 text-center text-[11px] ${on ? "text-plate-ink" : "text-board-muted"}`}>{k.seed ?? ""}</span><TeamLogo id={k.teamId} selected={on} size="14px" /><FitName name={name(k.teamId)} abbr={abbr(k.teamId)} /></>;
+    const base = "cond press flex h-11 min-w-0 items-center gap-1 rounded-[7px] border px-0.5 text-[13px] font-bold lg:h-7";
+    if (g.result) return <div className={`${base} border-board-line bg-board-deep text-board-bright`}>{label}</div>;
     const off = other !== null && picked[g.index] === other.teamId;
     return (
-      <button type="button" aria-pressed={on} onClick={() => onPick(g.index, k.teamId)} title={on ? "Picked. Tap again to clear." : `Pick ${abbr(k.teamId)} to win`}
-        className={`${base} text-left ${on ? "border-lamp bg-lamp text-plate-ink" : off ? "border-board-line text-white opacity-40" : "border-board-line bg-white/[0.04] text-white hover:border-board-muted"}`}>
+      <button type="button" aria-pressed={on} onClick={() => onPick(g.index, k.teamId)} aria-label={`${k.seed ?? ""} ${name(k.teamId)}`.trim()} title={on ? `Clear ${name(k.teamId)} pick` : `Pick ${name(k.teamId)} to win`}
+        className={`${base} text-left ${on ? "border-lamp bg-lamp text-plate-ink" : off ? "border-board-line bg-board-deep text-board-muted hover:border-board-muted" : "border-board-line bg-btn text-board-bright hover:border-board-muted"}`}>
         {label}
       </button>
     );
   };
   return (
-    <div className="scroll-thin -mx-1 overflow-x-auto rounded bg-board-deep p-2">
-      <div className="grid gap-x-1.5 gap-y-2.5" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(4.25rem, 1fr))`, gridTemplateRows: `auto repeat(${rows}, auto)` }}>
-        {rounds.map((r, c) => <p key={r} title={r} className="cond truncate text-[11px] font-bold tracking-[0.06em] text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{rounds.length > 4 ? SHORT_ROUND[r] : r}</p>)}
+    <div className="scroll-thin -mx-1 overflow-x-auto rounded-[10px] border border-board-line bg-board-deep p-2.5">
+      <div ref={box} className="relative grid gap-x-5 gap-y-2.5 md:gap-x-6" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(5.25rem, 1fr))`, gridTemplateRows: `auto repeat(${rows}, auto)` }}>
+        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" fill="none" strokeWidth="1.5">
+          {wires.map((w) => <path key={w.key} d={w.d} className={picked[w.key] !== undefined ? "stroke-lamp" : "stroke-board-line"} />)}
+        </svg>
+        {rounds.map((r, c) => <p key={r} title={r} className="cond self-end text-xs font-semibold leading-tight text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{rounds.length > 4 ? SHORT_ROUND[r] : r === "Final" ? <>National<br />Championship</> : r}</p>)}
         {games.map((g) => {
           const at = place.get(g.index)!;
           const a = known(g.a), b = known(g.b);
           return (
-            <div key={g.index} className="flex flex-col justify-center gap-1" style={{ gridColumn: rounds.indexOf(g.round) + 1, gridRow: `${at.row + 2} / span ${at.span}` }}>
-              {slot(g, a, g.a, b)}
-              {slot(g, b, g.b, a)}
-              {g.result && <p className="text-[11px] text-board-muted">{g.result}</p>}
+            <div key={g.index} className="flex flex-col justify-center" style={{ gridColumn: rounds.indexOf(g.round) + 1, gridRow: `${at.row + 2} / span ${at.span}` }}>
+              <div ref={(el) => { if (el) cells.current.set(g.index, el); else cells.current.delete(g.index); }} className="relative flex flex-col gap-1">
+                {slot(g, a, g.a, b)}
+                {slot(g, b, g.b, a)}
+                {g === final && champion !== undefined && (
+                  <div key={champion} className="absolute inset-x-0 top-full mt-2.5 rounded-[7px] border border-lamp bg-board-deep px-1.5 py-2 text-center motion-safe:animate-rise">
+                    <p className="text-[11px] text-board-muted">Your champion</p>
+                    <p className="cond mt-0.5 flex text-[15px] font-bold leading-tight text-lamp">
+                      <FitName center logo={<TeamLogo id={champion} size="16px" />} name={name(champion)} abbr={abbr(champion)} />
+                    </p>
+                  </div>
+                )}
+              </div>
+              {g.result && <p className="mt-1 text-[11px] text-board-muted">{g.result}</p>}
             </div>
           );
         })}
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-board-line pt-2.5">
-        {champion !== undefined ? (
-          <p key={champion} className="cond flex w-full min-w-0 items-center gap-1.5 text-base font-bold text-white motion-safe:animate-rise">
-            <span className="text-xs tracking-[0.08em] text-board-muted">Your champion</span>
-            <TeamLogo id={champion} size="18px" />
-            <span className="truncate">{seedOf.get(champion) !== undefined && <span className="mr-1 text-board-muted">{seedOf.get(champion)}</span>}{name(champion)}</span>
-          </p>
-        ) : (
-          <p className="w-full text-[13px] text-board-muted">{Object.keys(picked).length > 0 ? "Pick the final to crown a champion." : "Tap a team to move it on."}</p>
-        )}
-        <button type="button" onClick={onSimulate} disabled={Object.keys(picked).length >= games.length}
-          className="cond ml-auto h-11 shrink-0 lg:h-7 rounded-[3px] border border-board-line px-2.5 text-[13px] font-bold tracking-[0.05em] text-board-text hover:border-board-muted disabled:opacity-40">
-          Simulate
-        </button>
-        <button type="button" onClick={onReset} disabled={Object.keys(picked).length === 0}
-          className="cond h-11 shrink-0 lg:h-7 rounded-[3px] border border-board-line px-2.5 text-[13px] font-bold tracking-[0.05em] text-board-text hover:border-board-muted disabled:opacity-40">
-          Reset bracket
-        </button>
       </div>
     </div>
   );
@@ -808,20 +901,21 @@ function PickMark({ className = "" }: { className?: string }) {
   );
 }
 
-const CHIP_ORDER = ["ACC", "Big Ten", "SEC", "Big 12", "American", "Pac 12", "MW", "SBC", "MAC", "CUSA", "Independents"];
+const CONFERENCE_ORDER = ["ACC", "Big Ten", "SEC", "Big 12", "American", "Pac 12", "MW", "SBC", "MAC", "CUSA", "Independents"];
+
+/** Which games the slate shows: the big ones, every week, one week, the title games, or the pinned team's. */
+type Slate = "big" | "all" | "title" | "mine" | number;
 
 /** The games left, by week, filtered; then each conference's title game between its likeliest two teams. */
-function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle, open, onFill, big, focus, focusConference, teams }: {
+function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle, open, onFill, big, focus, focusConference }: {
   games: LabGame[]; picked: Record<number, number>; titles: Record<string, number>; conferences: LabConference[];
   name: (id: number) => string; abbr: (id: number) => string;
   onPick: (gameId: number, winner: number) => void; onTitle: (conference: string, winner: number) => void;
   open: number; onFill: (how: LabFill) => void; big: LabBigGame[];
   focus: number | null; focusConference: string | null;
-  teams: FindTeam[];
 }) {
-  const [scope, setScope] = useState<"big" | "all">(big.length > 0 ? "big" : "all");
+  const [slate, setSlate] = useState<Slate>(big.length > 0 ? "big" : "all");
   const [conf, setConf] = useState<string | null>(null);
-  const [mine, setMine] = useState(false);
   const [find, setFind] = useState("");
   const [menu, setMenu] = useState(false);
   // The big games are the ones that swing the field most as things stand, before any pick: one fixed list, so a pick
@@ -829,80 +923,94 @@ function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle
   const kept = useMemo(() => new Set(big.map((g) => g.gameId)), [big]);
   const isBig = (id: number) => kept.has(id);
   const bigCount = useMemo(() => games.filter((g) => kept.has(g.id)).length, [games, kept]);
-  const pick = onPick;
-  const chips = useMemo(() => {
+  const conferenceList = useMemo(() => {
     const present = new Set(games.flatMap((g) => g.conferences));
-    return [...CHIP_ORDER.filter((c) => present.has(c)), ...[...present].filter((c) => !CHIP_ORDER.includes(c)).sort()];
+    return [...CONFERENCE_ORDER.filter((c) => present.has(c)), ...[...present].filter((c) => !CONFERENCE_ORDER.includes(c)).sort()];
   }, [games]);
-  const pinned = focus !== null && mine;
+  const weekList = useMemo(() => [...new Map(games.map((g) => [g.week, g.date])).entries()].sort((a, b) => a[0] - b[0]), [games]);
+  // The pinned team's tab goes when the team is unpinned.
+  const current: Slate = slate === "mine" && focus === null ? "all" : slate;
+  const mine = current === "mine";
   const q = find.trim();
   // By name or abbreviation ("UVA"), whatever the screen shows.
   const matches = (id: number) => teamMatch(q, name(id), abbr(id)) !== null;
-  const shown = games.filter((g) => (pinned ? g.homeId === focus || g.awayId === focus
-    : (scope === "all" || isBig(g.id)) && (conf === null || g.conferences.includes(conf))) && (!q || matches(g.homeId) || matches(g.awayId)));
+  const inSlate = (g: LabGame) => mine ? g.homeId === focus || g.awayId === focus
+    : current === "title" ? false : current === "big" ? isBig(g.id) : current === "all" ? true : g.week === current;
+  const shown = games.filter((g) => inSlate(g) && (mine || conf === null || g.conferences.includes(conf)) && (!q || matches(g.homeId) || matches(g.awayId)));
   const weeks = shown.reduce<Map<number, { date: string; groups: Map<string, LabGame[]> }>>((acc, g) => {
     const w = acc.get(g.week) ?? acc.set(g.week, { date: g.date, groups: new Map() }).get(g.week)!;
     (w.groups.get(g.group) ?? w.groups.set(g.group, []).get(g.group)!).push(g);
     return acc;
   }, new Map());
-  const finals = conferences.filter((c) => c.final && (pinned ? c.conference === focusConference : conf === null || conferenceShortOf(c) === conf)
+  const withFinals = typeof current !== "number";
+  const finals = !withFinals ? [] : conferences.filter((c) => c.final && (mine ? c.conference === focusConference : conf === null || conferenceShortOf(c) === conf)
     && (!q || c.final.teams.some((id) => matches(id))));
   const team = (g: LabGame, id: number, odds: string, other: number, home: boolean) => (
     <TeamButton key={id} id={id} name={name(id)} abbr={abbr(id)} odds={odds} home={home} on={picked[g.id] === id} lost={picked[g.id] === other}
-      onClick={() => pick(g.id, id)} />
+      big={current === "all" && isBig(g.id)} onClick={() => onPick(g.id, id)} />
   );
+  const tabs: { id: Slate; label: ReactNode }[] = [
+    ...(bigCount > 0 ? [{ id: "big" as const, label: <>Big games <span className="font-sans text-xs font-medium opacity-75">{bigCount}</span></> }] : []),
+    { id: "all", label: <>All weeks <span className="font-sans text-xs font-medium opacity-75">{games.length}</span></> },
+    ...weekList.map(([w, date]) => ({ id: w, label: <>Week {w} <span className="font-sans text-xs font-medium opacity-75">{date}</span></> })),
+    ...(conferences.some((c) => c.final) ? [{ id: "title" as const, label: "Title games" }] : []),
+    ...(focus !== null ? [{ id: "mine" as const, label: <span className="flex items-center gap-1.5"><TeamLogo id={focus} size="16px" />{abbr(focus)} games</span> }] : []),
+  ];
   return (
     <>
-      <PaneHeading id="games-h" right={
-        <Seg label="Which games" value={pinned ? ("none" as "big") : scope} onChange={(v) => { setScope(v); setMine(false); }} options={[
-          { id: "big", label: <>Big games <i className="ml-1 font-sans text-xs not-italic opacity-80">{bigCount}</i></> },
-          { id: "all", label: <>All <i className="ml-1 font-sans text-xs not-italic opacity-80">{games.length}</i></> },
-        ]} />
-      }>Games left</PaneHeading>
-      <div className="mb-2.5 flex gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 id="games-h" className="cond mr-auto text-[26px] font-extrabold leading-tight text-ink">Games left</h2>
         <div className="relative">
           <button type="button" aria-expanded={menu} disabled={open === 0} onClick={() => setMenu(!menu)}
-            className="cond flex h-11 items-center gap-1.5 rounded-[3px] bg-board px-3.5 text-[17px] font-bold tracking-[0.05em] text-white hover:bg-board-deep disabled:opacity-40">
-            Fill the rest <span aria-hidden className="text-xs">▾</span>
+            className="select cond flex h-11 items-center rounded-[7px] border border-rule pl-3.5 text-base font-bold text-ink hover:bg-btn-hover disabled:opacity-45 lg:h-9">
+            Simulate
           </button>
           {menu && (
-            <div className="absolute left-0 top-full z-20 mt-1 w-56 rounded border border-rule bg-white p-1 shadow-[0_8px_20px_rgba(21,32,27,0.18)]">
-              <button type="button" onClick={() => { setMenu(false); onFill("favorites"); }} className="block min-h-11 w-full rounded-[2px] px-2.5 py-2 text-left hover:bg-ground">
-                <b className="block font-semibold">Favorites win</b><span className="text-[13px] text-ink-muted">The likelier side wins every game left.</span>
-              </button>
-              <button type="button" onClick={() => { setMenu(false); onFill({ seed: Math.floor(Math.random() * 2 ** 31) }); }} className="block min-h-11 w-full rounded-[2px] px-2.5 py-2 text-left hover:bg-ground">
-                <b className="block font-semibold">One possible season</b><span className="text-[13px] text-ink-muted">Each game drawn from its odds.</span>
-              </button>
-            </div>
+            <>
+              <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setMenu(false)} className="fixed inset-0 z-10 cursor-default" />
+              <div className="absolute right-0 top-full z-20 mt-1 w-60 animate-pop rounded-[10px] border border-rule bg-board-deep p-1 shadow-[0_8px_20px_rgba(14,26,21,0.16)]">
+                <button type="button" onClick={() => { setMenu(false); onFill("favorites"); }} className="block min-h-11 w-full rounded-[7px] px-2.5 py-2 text-left hover:bg-btn-hover">
+                  <b className="block font-semibold">Favorites win</b><span className="text-[13px] text-ink-muted">The likelier side wins every game left.</span>
+                </button>
+                <button type="button" onClick={() => { setMenu(false); onFill({ seed: Math.floor(Math.random() * 2 ** 31) }); }} className="block min-h-11 w-full rounded-[7px] px-2.5 py-2 text-left hover:bg-btn-hover">
+                  <b className="block font-semibold">One possible season</b><span className="text-[13px] text-ink-muted">Each game drawn from its odds.</span>
+                </button>
+              </div>
+            </>
           )}
         </div>
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] border border-rule bg-white px-3 text-ink-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp focus-within:border-ink-muted">
-          <svg viewBox="0 0 20 20" aria-hidden className="h-4 w-4 shrink-0"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M13 13l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          <span className="sr-only">Find a team</span>
-          <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a team" list="lab-teams" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-muted" />
-          <datalist id="lab-teams">{teams.map((t) => <option key={t.id} value={t.name} label={t.abbr} />)}</datalist>
-        </label>
+        <select aria-label="Conference" value={conf ?? ""} onChange={(e) => setConf(e.target.value || null)} disabled={mine}
+          className="select cond h-11 rounded-[7px] border border-rule pl-3.5 text-base font-bold text-ink hover:bg-btn-hover disabled:opacity-45 lg:h-9">
+          <option value="">All conferences</option>
+          {conferenceList.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
       </div>
-      <div className="scroll-thin mb-1 flex gap-1.5 overflow-x-auto pb-0.5 [mask-image:linear-gradient(to_right,#000_88%,transparent)] md:[mask-image:none]">
-        <Chip on={!pinned && conf === null} onClick={() => { setConf(null); setMine(false); }}>All</Chip>
-        {focus !== null && (
-          <Chip on={pinned} lamp onClick={() => setMine(!mine)}><TeamLogo id={focus} dark={false} size="16px" /> {name(focus)}&rsquo;s games</Chip>
-        )}
-        {chips.map((c) => <Chip key={c} on={!pinned && conf === c} onClick={() => { setConf(c); setMine(false); }}>{c}</Chip>)}
+      <label className="mb-2.5 flex h-11 min-w-0 items-center gap-2 rounded-[7px] border border-rule bg-board-deep px-3 text-ink-muted focus-within:border-ink-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp lg:h-10">
+        <svg viewBox="0 0 20 20" aria-hidden className="h-4 w-4 shrink-0"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M13 13l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        <span className="sr-only">Find a team</span>
+        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a team" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-muted" />
+      </label>
+      <div role="tablist" aria-label="Which games" className="seg scroll-thin mb-1 overflow-x-auto">
+        {tabs.map((t) => (
+          <button key={String(t.id)} role="tab" type="button" aria-selected={current === t.id} onClick={() => setSlate(t.id)}
+            className="cond press flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[15px] font-bold lg:h-9">
+            {t.label}
+          </button>
+        ))}
       </div>
-      {scope === "all" && !pinned && <p className="mt-2 flex items-center gap-2 text-[13px] text-ink-muted"><span className="h-3.5 w-[18px] shrink-0 rounded-[3px] border-2 border-lamp" />Amber outline: a big game, one that moves the field most before your picks</p>}
-      {pinned && <p className="mt-2 text-[13px] text-ink-muted">{name(focus!)}&rsquo;s games left{finals.length > 0 ? ", and its conference title game" : ""}.</p>}
-      {shown.length === 0 && finals.length === 0 && <p className="mt-3 text-sm text-ink-muted">{scope === "big" && bigCount === 0 ? "No open game moves the field much." : "No games left for this filter."}</p>}
-      <div key={`${scope}|${conf}|${pinned}`} className="motion-safe:animate-rise">
-      {[...weeks].map(([week, w]) => (
+      {current === "all" && <p className="mt-2 flex items-center gap-2 text-[13px] text-ink-muted"><span className="h-3.5 w-[18px] shrink-0 rounded-[4px] border-2 border-board-muted" />Thick outline: a big game, one that moves the field most before your picks</p>}
+      {mine && <p className="mt-2 text-[13px] text-ink-muted">{name(focus!)}&rsquo;s games left{finals.length > 0 ? ", and its conference title game" : ""}.</p>}
+      {shown.length === 0 && finals.length === 0 && <p className="mt-3 text-sm text-ink-muted">{current === "big" && bigCount === 0 ? "No open game moves the field much." : "No games left for this filter."}</p>}
+      <div key={`${current}|${conf}`} className="motion-safe:animate-rise">
+      {[...weeks].map(([week, w], k) => (
         <div key={week}>
-          <p className="cond mb-2 mt-5 flex items-baseline gap-2.5"><b className="text-[19px] font-extrabold">Week {week}</b><span className="text-[15px] font-bold tracking-[0.04em] text-ink-muted">{w.date}</span></p>
+          <p className={`cond mb-2 flex items-baseline gap-2.5 ${k === 0 ? "mt-5" : "mt-12 border-t border-rule pt-5"}`}><b className="text-[22px] font-extrabold text-ink">Week {week}</b><span className="text-[15px] font-semibold text-ink-muted">{w.date}</span></p>
           {[...w.groups].map(([group, list]) => (
             <div key={group}>
-              {(conf === null || pinned) && <p className="cond mb-1.5 mt-3 text-sm font-bold tracking-[0.05em] text-ink-muted">{group}</p>}
-              <div className="rounded bg-board-deep py-0.5">
+              {(conf === null || mine) && <p className="cond mb-1.5 mt-3 text-[15px] font-bold text-ink-soft">{group}</p>}
+              <div className="flex flex-col gap-1.5 rounded-[10px] border border-board-line bg-board px-2 py-2">
                 {list.map((g) => (
-                  <div key={g.id} className={`grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1fr)] items-center px-1 py-1 md:grid-cols-[minmax(0,1fr)_26px_minmax(0,1fr)] md:px-1.5 ${scope === "all" && !pinned && isBig(g.id) ? "big" : ""} ${focus !== null && !pinned && (g.homeId === focus || g.awayId === focus) ? "bg-lamp/10" : ""}`}>
+                  <div key={g.id} className={`grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1fr)] items-center rounded-[7px] md:grid-cols-[minmax(0,1fr)_26px_minmax(0,1fr)] ${focus !== null && !mine && (g.homeId === focus || g.awayId === focus) ? "outline-2 outline-offset-2 outline-ink" : ""}`}>
                     {team(g, g.awayId, g.awayOdds, g.homeId, false)}
                     <span className="text-center text-xs text-board-muted">{g.neutral ? "vs" : "at"}</span>
                     {team(g, g.homeId, g.homeOdds, g.awayId, true)}
@@ -915,14 +1023,14 @@ function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle
       ))}
       {finals.length > 0 && (
         <div>
-          <p className="cond mb-1 mt-5 flex items-baseline gap-2.5"><b className="text-[19px] font-extrabold">Championship week</b></p>
+          <p className={`cond mb-1 flex items-baseline gap-2.5 ${weeks.size === 0 ? "mt-5" : "mt-12 border-t border-rule pt-5"}`}><b className="text-[22px] font-extrabold text-ink">Championship week</b></p>
           <p className="mb-2 text-[13px] text-ink-muted">The two likeliest teams in each title game, with each one&rsquo;s chance to win if they meet. A pick clears if the matchup changes.</p>
-          <div className="rounded bg-board-deep py-0.5">
+          <div className="flex flex-col gap-1.5 rounded-[10px] border border-board-line bg-board px-2 py-2">
             {finals.map((c) => {
               const f = c.final!;
               return (
-                <div key={c.conference} className="grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1fr)] items-center px-1 py-1 md:grid-cols-[minmax(0,1fr)_26px_minmax(0,1fr)] md:px-1.5">
-                  <span className="cond col-span-3 px-1 pb-0.5 pt-1 text-xs font-bold tracking-[0.1em] text-board-muted">{c.name}</span>
+                <div key={c.conference} className="grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1fr)] items-center md:grid-cols-[minmax(0,1fr)_26px_minmax(0,1fr)]">
+                  <span className="cond col-span-3 px-1 pb-1 pt-0.5 text-[13px] font-semibold text-board-muted">{c.name}</span>
                   {f.teams.map((id, k) => (
                     <div key={id} className={k === 1 ? "col-start-3" : ""}>
                       <TeamButton id={id} name={name(id)} abbr={abbr(id)} odds={f.texts[k]} home={k === 1} on={titles[c.conference] === id}
@@ -941,18 +1049,8 @@ function Games({ games, picked, titles, conferences, name, abbr, onPick, onTitle
   );
 }
 
-/** The conference's short name, as the chips (and `LabGame.conferences`) use it: "MW", "SBC". */
+/** The conference's short name, as the filter (and `LabGame.conferences`) uses it: "MW", "SBC". */
 const conferenceShortOf = (c: LabConference) => conferenceShort(c.conference);
-
-function Chip({ on, lamp, onClick, children }: { on: boolean; lamp?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick}
-      className={`cond press flex h-11 shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 text-[15px] font-bold tracking-[0.03em] lg:h-7 ${
-        on ? (lamp ? "border-lamp bg-lamp text-plate-ink" : "border-board bg-board text-white") : lamp ? "border-lamp bg-white text-ink" : "border-rule bg-white text-ink-soft"}`}>
-      {children}
-    </button>
-  );
-}
 
 /** The current rank by team ("#16"), for the games and races. Picks never change it. */
 const MarksContext = createContext<Record<number, string>>({});
@@ -960,22 +1058,22 @@ const MarksContext = createContext<Record<number, string>>({});
 /** The team's current rank before its name ("#16"), when it has one. Picks never change it. */
 function Rank({ id }: { id: number }) {
   const rank = useContext(MarksContext)[id];
-  return rank ? <span className="mr-1 text-[0.74em] font-bold opacity-70 @max-[149px]:hidden">{rank}</span> : null;
+  return rank ? <span className="mr-1 text-[0.8em] font-semibold opacity-70 @max-[149px]:hidden">{rank}</span> : null;
 }
 
-/** One side of a game: the team and its odds; picked fills amber and shows the pick mark; the beaten side fades. */
-function TeamButton({ id, name, abbr, odds, home, on, lost, onClick }: { id: number; name: string; abbr: string; odds: string; home: boolean; on: boolean; lost: boolean; onClick: () => void }) {
+/** One side of a game: the team and its odds; picked fills emerald and shows the pick mark; the beaten side fades. `big`: outlined as a big game. */
+function TeamButton({ id, name, abbr, odds, home, on, lost, big, onClick }: { id: number; name: string; abbr: string; odds: string; home: boolean; on: boolean; lost: boolean; big?: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} title={on ? "Picked. Tap again to clear." : `Pick ${name} to win`}
-      className={`@container press flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-[3px] border px-2 py-1.5 text-left md:min-h-0 md:px-2.5 ${home ? "flex-row-reverse text-right" : ""} ${
-        on ? "border-lamp bg-lamp text-plate-ink" : `border-board-line bg-white/[0.04] text-white hover:border-board-muted [.big_&]:border-2 [.big_&]:border-lamp ${lost ? "opacity-40" : ""}`}`}>
-      <b className={`cond flex min-w-0 items-center gap-1.5 text-base font-bold @max-[149px]:gap-1 @max-[149px]:text-[15px] md:text-lg @max-[149px]:md:text-[15px] [&_img]:@max-[149px]:!h-4 [&_img]:@max-[149px]:!w-4 ${home ? "flex-row-reverse" : ""}`}>
-        <TeamLogo id={id} dark={!on} />
+      className={`@container press flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-[7px] px-2 py-1.5 text-left md:px-3 ${home ? "flex-row-reverse text-right" : ""} ${
+        on ? "border border-lamp bg-lamp text-plate-ink" : `bg-btn text-board-bright hover:bg-btn-hover ${big ? "border-2 border-board-muted" : "border border-board-line hover:border-board-muted"} ${lost ? "opacity-40" : ""}`}`}>
+      <b className={`cond flex min-w-0 items-center gap-1.5 text-[15px] font-bold @max-[149px]:gap-1 md:text-base @max-[149px]:md:text-[15px] [&_img]:@max-[149px]:!h-4 [&_img]:@max-[149px]:!w-4 ${home ? "flex-row-reverse" : ""}`}>
+        <TeamLogo id={id} selected={on} />
         <span className="@[220px]:hidden"><Rank id={id} />{abbr}</span>
         <span className="hidden leading-tight @[220px]:inline"><Rank id={id} />{name}</span>
       </b>
-      {on ? <span className="shrink-0 text-[19px] text-plate-ink motion-safe:animate-pop md:text-[21px]"><PickMark /></span>
-        : <span className="plate shrink-0 text-[15px] text-board-muted @max-[149px]:text-sm md:text-[17px]">{odds}</span>}
+      {on ? <span className="shrink-0 text-[17px] text-plate-ink motion-safe:animate-pop md:text-[19px]"><PickMark /></span>
+        : <span className="plate shrink-0 text-sm text-board-muted @max-[149px]:text-[13px] md:text-[15px]">{odds}</span>}
     </button>
   );
 }
@@ -996,18 +1094,18 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
           const extra = [focus, c.picked].filter((id, k, all): id is number => id !== null && all.indexOf(id) === k && !lead.some((t) => t.teamId === id))
             .flatMap((id) => odds.get(id) ?? []);
           return (
-            <div key={c.conference} className="rounded bg-board-deep text-board-text">
+            <div key={c.conference} className="rounded-[10px] border border-board-line bg-board-deep text-board-text">
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.conference)) n.delete(c.conference); else n.add(c.conference); return n; })}
                 className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-1 px-3 py-2 text-left">
                 <span className="col-span-2 flex items-center gap-2">
-                  <span className="cond text-[13px] font-bold tracking-[0.08em] text-board-muted">{c.name}</span>
+                  <span className="cond text-[13px] font-semibold text-board-muted">{c.name}</span>
                   <svg aria-hidden viewBox="0 0 12 12" className={`ml-auto h-3 w-3 text-board-muted transition-transform ${isOpen ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>
                 </span>
                 {[...lead, ...extra].map((t, k) => (
                   <span key={t.teamId} className="contents">
-                    <span className={`cond flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold ${t.teamId === focus ? "text-lamp" : k === 0 ? "text-white" : "text-board-text"}`}><TeamLogo id={t.teamId} /> <span className="truncate"><Rank id={t.teamId} />{name(t.teamId)}</span>
+                    <span className={`cond flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold ${t.teamId === focus ? "text-lamp" : k === 0 ? "text-board-bright" : "text-board-text"}`}><TeamLogo id={t.teamId} /> <span className="truncate"><Rank id={t.teamId} />{name(t.teamId)}</span>
                       {t.teamId === c.picked && <span className="shrink-0 text-[15px] text-lamp"><PickMark /></span>}</span>
-                    <Lit value={t.titleGameText} className={`text-right text-[17px] ${t.teamId === focus ? "text-lamp" : k === 0 ? "text-white" : "text-board-text"}`} />
+                    <Lit value={t.titleGameText} className={`text-right text-[17px] ${t.teamId === focus ? "text-lamp" : k === 0 ? "text-board-bright" : "text-board-text"}`} />
                   </span>
                 ))}
               </button>
@@ -1022,7 +1120,7 @@ function Races({ conferences, name, paged, focus }: { conferences: LabConference
                         return (
                           <tr key={s.teamId} className={`border-t border-board-line ${s.teamId === focus ? "text-lamp" : ""}`}>
                             <td className="py-1">
-                              {paged.has(s.teamId) ? <Link href={`/team/${s.teamId}`} className="font-semibold text-white hover:underline">{name(s.teamId)}</Link> : <span className="font-semibold text-white">{name(s.teamId)}</span>}
+                              {paged.has(s.teamId) ? <Link href={`/team/${s.teamId}`} className="font-semibold text-board-bright hover:underline">{name(s.teamId)}</Link> : <span className="font-semibold text-board-bright">{name(s.teamId)}</span>}
                               <i className="block text-xs not-italic text-board-muted">{s.text}</i>
                             </td>
                             {c.titleGame && <td className="text-right">{t ? t.titleGameText : "—"}</td>}

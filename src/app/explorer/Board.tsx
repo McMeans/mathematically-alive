@@ -1,6 +1,8 @@
 "use client";
 // The team page's board, design B: what it takes, the team's own games week by week (and its title game once it's in
 // the likeliest matchup), help from elsewhere, and the rail's races. Every number and line comes from `@/core`.
+import { teamLogoSrc } from "@/app/teamLogoSrc";
+import { FitName } from "@/app/FitName";
 import Link from "next/link";
 import { Lit } from "@/app/Lit";
 import { createContext, useContext, type ReactNode } from "react";
@@ -12,11 +14,10 @@ import type { Locks, RailPick } from "./Explorer";
 
 export type PickFn = (gameId: number, winner: number | undefined) => void;
 
-/** A team's logo from CollegeFootballData: `dark` for the board, light for the ground or a lit (amber) button. */
-export function TeamLogo({ id, dark = true, size = "1.2em" }: { id: number; dark?: boolean; size?: string }) {
+export function TeamLogo({ id, dark = false, selected = false, size = "1.2em" }: { id: number; dark?: boolean; selected?: boolean; size?: string }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- small external logos, no layout shift worth optimising
-    <img src={`https://cdn.collegefootballdata.com/${dark ? "logos-dark" : "logos"}/64/${id}.png`} alt="" width={64} height={64}
+    // eslint-disable-next-line @next/next/no-img-element -- small logos with fixed display sizes
+    <img src={teamLogoSrc(id, dark || selected)} alt="" width={64} height={64}
       className="inline-block shrink-0 object-contain align-[-0.24em]" style={{ width: size, height: size }} loading="lazy" />
   );
 }
@@ -27,20 +28,16 @@ export const RanksContext = createContext<Record<number, string>>({});
 /** Every team's abbreviation ("FIU"), for names that give way to it when their column is narrow. */
 export const AbbreviationsContext = createContext<Record<number, string>>({});
 
-/**
- * A team as the page names it: logo, then its committee rank when it has one, then its name. With `abbreviate`, the name
- * gives way to the team's abbreviation when the nearest `@container` is under 120px wide; either way a name that still
- * doesn't fit ends in an ellipsis (the parent must be a flex or grid cell that can shrink).
- */
-export function TeamName({ id, name, dark = true, abbreviate = false }: { id: number; name: string; dark?: boolean; abbreviate?: boolean }) {
+/** Race rows reserve the rank and logo before measuring the remaining name space. */
+export function TeamName({ id, name, dark = false, abbreviate = false }: { id: number; name: string; dark?: boolean; abbreviate?: boolean }) {
   const rank = useContext(RanksContext)[id];
   const abbr = useContext(AbbreviationsContext)[id];
-  const short = abbreviate && abbr && abbr !== name;
   return (
-    <span className="inline-flex min-w-0 items-center gap-1 align-bottom">
+    <span className={`inline-flex min-w-0 items-center gap-1 align-bottom ${abbreviate ? "flex-1" : ""}`}>
       <TeamLogo id={id} dark={dark} />
-      <span className={`min-w-0 truncate ${short ? "@max-[120px]:hidden" : ""}`}>{rank && <span className="mr-1 text-[0.74em] font-bold opacity-80">{rank}</span>}{name}</span>
-      {short && <span className="hidden min-w-0 truncate @max-[120px]:inline">{abbr}</span>}
+      {abbreviate ? <FitName name={name} abbr={abbr} rank={rank} /> : (
+        <span className="min-w-0 truncate">{rank && <span className="mr-1 text-[0.74em] font-bold opacity-80">{rank}</span>}{name}</span>
+      )}
     </span>
   );
 }
@@ -49,7 +46,7 @@ export function TeamName({ id, name, dark = true, abbreviate = false }: { id: nu
 export function Heading({ id, children, sub }: { id: string; children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-3">
-      <h2 id={id} className="cond text-2xl font-extrabold tracking-[0.02em]">{children}</h2>
+      <h2 id={id} className="cond text-2xl font-extrabold">{children}</h2>
       {sub && <p className="mt-0.5 text-ink-soft">{sub}</p>}
     </div>
   );
@@ -71,10 +68,10 @@ export function Outcome({ label, shortLabel, chance, nums, picked, small, onClic
   return (
     <div className="@container min-w-0">
     <button type="button" aria-pressed={picked} onClick={onClick} title={picked ? "Locked. Tap again to clear." : `Lock: ${label}`}
-      className={`press flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-[3px] border px-3 text-left ${small ? "py-1.5" : "py-2"} ${
-        picked ? "border-lamp bg-lamp text-plate-ink" : "border-board-line bg-white/[0.04] text-white hover:border-board-muted hover:bg-white/[0.07]"}`}>
+      className={`press flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-[7px] border px-3 text-left ${small ? "py-1.5" : "py-2"} ${
+        picked ? "border-lamp bg-lamp text-plate-ink" : "border-board-line bg-btn text-board-bright hover:border-board-muted hover:bg-btn-hover"}`}>
       <span className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className={`cond flex items-center gap-1.5 font-bold tracking-[0.03em] ${small ? "text-sm" : "text-base"} ${picked ? "" : small ? "text-board-muted" : "text-board-text"}`}>
+        <span className={`cond flex items-center gap-1.5 font-bold ${small ? "text-sm" : "text-base"} ${picked ? "" : small ? "text-board-muted" : "text-board-text"}`}>
           <span className={`min-w-0 break-words ${shortLabel ? "@max-[280px]:hidden" : ""}`}>{label}</span>
           {shortLabel && <span className="hidden min-w-0 @max-[280px]:inline">{shortLabel}</span>}
         </span>
@@ -84,10 +81,10 @@ export function Outcome({ label, shortLabel, chance, nums, picked, small, onClic
         {nums.map((n, k) => (
           <span key={n.label} className="flex flex-col items-end gap-0.5">
             <span className="flex items-baseline gap-1">
-              <Lit value={n.value} className={`${k === 0 ? (small ? "text-xl" : "text-[26px]") : small ? "text-[15px]" : "text-lg"} ${picked ? "" : k === 0 ? "text-white" : "text-board-text"}`} />
+              <Lit value={n.value} className={`${k === 0 ? (small ? "text-xl" : "text-[26px]") : small ? "text-[15px]" : "text-lg"} ${picked ? "" : k === 0 ? "text-board-bright" : "text-board-text"}`} />
               {n.change && <span className={`plate text-[13px] ${picked ? "" : n.change.startsWith("+") ? "text-root" : "text-drop"}`}>{n.change}</span>}
             </span>
-            <small className={`cond whitespace-nowrap text-[11px] font-bold tracking-[0.06em] ${picked ? "text-plate-ink" : "text-board-muted"}`}>{n.label}</small>
+            <small className={`cond whitespace-nowrap text-[11px] font-bold ${picked ? "text-plate-ink" : "text-board-muted"}`}>{n.label}</small>
           </span>
         ))}
       </span>
@@ -103,18 +100,18 @@ export function WhatItTakes({ board, raceLabel = "Title game" }: { board: TeamBo
     <section aria-labelledby="takes" className="mb-8">
       <Heading id="takes" sub={board.recordsNote}>What it takes</Heading>
       {board.flat ? (
-        <div className="rounded bg-board-deep px-4 pb-3.5 pt-3 shadow-[inset_0_3px_0_var(--color-lamp)]">
-          <span className="cond text-[15px] font-bold tracking-[0.06em] text-lamp">{board.flat.label}</span>
-          <p className="mt-1 flex items-baseline gap-1.5 text-white"><span className="plate text-[34px]">{board.flat.value}</span><span className="cond text-[15px] font-bold tracking-[0.06em]">{board.flat.unit}</span></p>
+        <div className="rounded-[10px] bg-board-deep px-4 pb-3.5 pt-3 shadow-[inset_0_3px_0_var(--color-lamp)]">
+          <span className="cond text-[15px] font-bold text-lamp">{board.flat.label}</span>
+          <p className="mt-1 flex items-baseline gap-1.5 text-board-bright"><span className="plate text-[34px]">{board.flat.value}</span><span className="cond text-[15px] font-bold">{board.flat.unit}</span></p>
           <p className="mt-1.5 text-xs text-board-muted">{board.flat.records}</p>
         </div>
-      ) : <div className="grid grid-cols-2 gap-px overflow-hidden rounded bg-board-line sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+      ) : <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] bg-board-line sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {board.records.map((r, k, all) => (
           // On a phone's two columns, an odd last tile takes the whole row instead of leaving an empty cell.
           <div key={r.record} className={`flex flex-col gap-1 bg-board-deep px-4 pb-3.5 pt-3 text-board-muted ${r === best ? "shadow-[inset_0_3px_0_var(--color-lamp)]" : ""} ${all.length % 2 === 1 && k === all.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}>
-            <span className={`cond text-[15px] font-bold tracking-[0.06em] ${r === best ? "text-lamp" : ""}`}>{r.label}</span>
-            <Lit value={r.playoffText} className="text-[34px] text-white" />
-            {r.titleGameText && <span className="text-xs text-board-text">{raceLabel} <b className="font-bold text-white">{r.titleGameText}</b></span>}
+            <span className={`cond text-[15px] font-bold ${r === best ? "text-lamp" : ""}`}>{r.label}</span>
+            <Lit value={r.playoffText} className="text-[34px] text-board-bright" />
+            {r.titleGameText && <span className="text-xs text-board-text">{raceLabel} <b className="font-bold text-board-bright">{r.titleGameText}</b></span>}
             <span className="text-xs">{r.likely}</span>
           </div>
         ))}
@@ -142,8 +139,8 @@ function WeekRow({ date, game, tag, children }: { date: string; game: ReactNode;
   return (
     <div className="grid gap-x-4 gap-y-2 border-board-line px-3 py-3 not-first:border-t sm:px-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-center">
       <div className={`flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 lg:flex-col lg:items-start ${children ? "" : "lg:col-span-2"}`}>
-        <span className="cond basis-full text-xs font-bold tracking-[0.06em] text-board-muted">{date}</span>
-        <span className="cond text-lg font-bold leading-tight text-white">{game}</span>
+        <span className="cond basis-full text-xs font-bold text-board-muted">{date}</span>
+        <span className="cond text-lg font-bold leading-tight text-board-bright">{game}</span>
         {tag}
       </div>
       {children}
@@ -156,7 +153,7 @@ function Pair({ children }: { children: ReactNode }) {
 }
 
 const Tag = ({ children }: { children: ReactNode }) => (
-  <span className="cond w-fit border border-board-muted px-1.5 text-[11px] font-bold tracking-[0.06em] text-board-muted">{children}</span>
+  <span className="cond w-fit border border-board-muted px-1.5 text-[11px] font-bold text-board-muted">{children}</span>
 );
 
 /**
@@ -202,7 +199,7 @@ export function WeekByWeek({ weeks, outlook, board, teamId, team, names, locks, 
     if (w.played) {
       rows.push(
         <WeekRow key={`p${w.played.gameId}`} date={w.label} game={<>{SITE[w.played.site]} {w.played.opponent}</>}>
-          <p className={`cond text-lg font-bold ${w.played.won ? "text-white" : "text-board-muted"}`}>{w.played.won ? "Won" : "Lost"} {w.played.score}</p>
+          <p className={`cond text-lg font-bold ${w.played.won ? "text-board-bright" : "text-board-muted"}`}>{w.played.won ? "Won" : "Lost"} {w.played.score}</p>
         </WeekRow>,
       );
     }
@@ -218,10 +215,10 @@ export function WeekByWeek({ weeks, outlook, board, teamId, team, names, locks, 
     if (nc) {
       rows.push(
         <WeekRow key={`n${nc.gameId}`} date={nc.date} game={<>{SITE[nc.site]} <TeamName id={nc.opponentId} name={nc.opponent} /></>} tag={nc.projected
-          ? <span title={labels.projectedNote} className="cond w-fit border border-dashed border-board-muted px-1.5 text-[11px] font-bold tracking-[0.06em] text-board-muted">{labels.projected}<span className="sr-only">: {labels.projectedNote}</span></span>
+          ? <span title={labels.projectedNote} className="cond w-fit border border-dashed border-board-muted px-1.5 text-[11px] font-bold text-board-muted">{labels.projected}<span className="sr-only">: {labels.projectedNote}</span></span>
           : <Tag>Non-con</Tag>}>
           {nc.won !== null
-            ? <p className={`cond text-lg font-bold ${nc.won ? "text-white" : "text-board-muted"}`}>{nc.won ? "Won" : "Lost"} {nc.score}</p>
+            ? <p className={`cond text-lg font-bold ${nc.won ? "text-board-bright" : "text-board-muted"}`}>{nc.won ? "Won" : "Lost"} {nc.score}</p>
             : result(nc.gameId, nc.opponentId, nc.opponent, nc.titleIfWin ?? undefined, nc.titleIfLose ?? undefined)}
         </WeekRow>,
       );
@@ -245,7 +242,7 @@ export function WeekByWeek({ weeks, outlook, board, teamId, team, names, locks, 
         game={<span className="flex flex-wrap items-center gap-x-2"><TeamName id={a} name={names[a]} /><span className="text-board-muted">vs</span><TeamName id={b} name={names[b]} /></span>} />
     ));
   }
-  return <div className="overflow-hidden rounded bg-board-deep text-board-text">{rows}</div>;
+  return <div className="overflow-hidden rounded-[10px] bg-board-deep text-board-text">{rows}</div>;
 }
 
 /** An independent's games: each result with its playoff odds. */
@@ -257,7 +254,7 @@ export function IndependentWeeks({ games, board, teamId, team, locks, onPick, la
   const pick = (gameId: number, winner: number) => onPick(gameId, locks[gameId] === winner ? undefined : winner);
   if (games.length === 0) return <p className="text-sm text-ink-muted">No games left.</p>;
   return (
-    <div className="overflow-hidden rounded bg-board-deep text-board-text">
+    <div className="overflow-hidden rounded-[10px] bg-board-deep text-board-text">
       {games.map((g) => (
         <WeekRow key={g.gameId} date={g.date} game={<>{g.site === "away" ? "at" : "vs"} <TeamName id={g.opponentId} name={g.opponent} /></>}>
           <Pair>
@@ -278,9 +275,9 @@ export function HelpElsewhere({ board, locks, onPick, labels }: { board: TeamBoa
       <Heading id="help" sub={board.helpNote}>Help from elsewhere</Heading>
       <div className="flex flex-col gap-4">
         {board.help.map((g: HelpGroup) => (
-          <div key={g.teamId} className="overflow-hidden rounded bg-board-deep text-board-text">
+          <div key={g.teamId} className="overflow-hidden rounded-[10px] bg-board-deep text-board-text">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 pb-2.5 pt-3.5 sm:px-4">
-              <h3 className="cond text-[22px] font-extrabold text-white">Root against <TeamName id={g.teamId} name={g.team} /></h3>
+              <h3 className="cond text-[22px] font-extrabold text-board-bright">Root against <TeamName id={g.teamId} name={g.team} /></h3>
               <span className="text-[13px] text-board-muted">{g.record}</span>
             </div>
             <div className="border-t border-board-line">
@@ -306,9 +303,9 @@ export function HelpElsewhere({ board, locks, onPick, labels }: { board: TeamBoa
 /** A small heading in the rail, with an optional line under it. */
 function RailHeading({ children, sub }: { children: ReactNode; sub?: string }) {
   return (
-    <h3 className="cond mb-2.5 text-lg font-extrabold tracking-[0.03em]">
+    <h3 className="cond mb-2.5 text-lg font-extrabold">
       {children}
-      {sub && <small className="block font-sans text-xs font-medium normal-case tracking-normal text-ink-muted">{sub}</small>}
+      {sub && <small className="block font-sans text-xs font-medium text-ink-muted">{sub}</small>}
     </h3>
   );
 }
@@ -316,7 +313,7 @@ function RailHeading({ children, sub }: { children: ReactNode; sub?: string }) {
 /** One row on a rail board; the page's team is the only one lit. */
 function BoardRow({ lead, name, record, odds, me }: { lead?: ReactNode; name: ReactNode; record: string; odds: string; me: boolean }) {
   return (
-    <div className={`cond grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2.5 px-3 py-1 text-[17px] font-bold ${me ? "text-white shadow-[inset_3px_0_0_var(--color-lamp)]" : "text-board-muted"}`}>
+    <div className={`cond grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2.5 px-3 py-1 text-[17px] font-bold ${me ? "bg-me text-board-bright shadow-[inset_3px_0_0_var(--color-lamp)]" : "text-board-muted"}`}>
       <span className="@container flex min-w-0 items-center gap-1.5">{lead}{name}</span>
       <span className="text-[15px]">{record}</span>
       <span className={`plate min-w-[2.2em] text-right text-[19px] ${me ? "text-lamp" : ""}`}>{odds}</span>
@@ -344,31 +341,31 @@ export function PlayoffRaceCard({ race, lab }: { race: PlayoffRace; lab: string 
 
 /** One board of the race card: an optional title, the column headings, then its rows and lines. */
 function RaceBlock({ title, items, columns }: { title: string | null; items: RaceItem[]; columns: string[] }) {
-  const cols = "grid grid-cols-[1.6rem_minmax(0,1fr)_1.7rem_2.5rem] items-center gap-1.5 px-3";
+  const cols = "grid grid-cols-[1.6rem_minmax(0,1fr)_1.7rem_3.5rem] items-center gap-1.5 px-3";
   const line = (label: string, cut: boolean) => (
-    <div className={`relative mx-3 my-1.5 border-t border-dashed ${cut ? "border-lamp" : "border-board-line"}`}>
-      <span className={`cond absolute -top-[9px] right-0 bg-board-deep pl-1.5 text-[11px] font-bold tracking-[0.08em] ${cut ? "text-lamp" : "text-board-muted"}`}>{label}</span>
+    <div className={`relative mx-3 my-1.5 border-t border-dashed ${cut ? "border-board-muted" : "border-board-line"}`}>
+      <span className={`cond absolute -top-[9px] right-0 bg-board-deep pl-1.5 text-xs font-semibold ${cut ? "text-board-text" : "text-board-muted"}`}>{label}</span>
     </div>
   );
   return (
-    <div className="rounded bg-board-deep py-1.5">
-      {title && <h3 className="cond px-3 pb-0.5 pt-1 text-[13px] font-extrabold tracking-[0.07em] text-white">{title}</h3>}
-      <div aria-hidden className={`${cols} cond mb-0.5 border-b border-board-line pb-1.5 pt-1 text-[11px] font-bold tracking-[0.08em] text-board-muted`}>
+    <div className="rounded-[10px] bg-board-deep py-1.5">
+      {title && <h3 className="cond px-3 pb-0.5 pt-1 text-[13px] font-extrabold text-board-bright">{title}</h3>}
+      <div aria-hidden className={`${cols} cond mb-0.5 border-b border-board-line pb-1.5 pt-1 text-[11px] font-bold text-board-muted`}>
         {columns.map((c, k) => <span key={c} className={k === 2 ? "text-center" : k === 3 ? "text-right" : ""}>{c}</span>)}
       </div>
       {items.map((x, k) => {
         if (x.kind === "bye" || x.kind === "bid") return <div key={k}>{line(x.label, false)}</div>;
         if (x.kind === "cut") return <div key={k}>{line(x.label, true)}</div>;
         if (x.kind === "gap") return <div key={k} aria-hidden className="px-3 leading-none text-board-muted">⋯</div>;
-        if (x.kind === "next") return <div key={k} className="cond px-3 pt-1 text-[11px] font-bold tracking-[0.09em] text-board-muted">{x.label}</div>;
+        if (x.kind === "next") return <div key={k} className="cond px-3 pt-1 text-[11px] font-bold text-board-muted">{x.label}</div>;
         const out = x.seed === null;
-        const edge = x.me ? "shadow-[inset_3px_0_0_var(--color-lamp)]" : x.under ? "bg-white/[0.035] shadow-[inset_3px_0_0_var(--color-board-line)]" : "";
-        const tone = x.me ? "text-lamp" : out ? "text-board-muted" : "text-white";
+        const edge = x.me ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : x.under ? "bg-btn shadow-[inset_3px_0_0_var(--color-board-line)]" : "";
+        const tone = x.me ? "text-lamp" : out ? "text-board-muted" : "text-board-bright";
         return (
-          <div key={x.teamId} className={`${cols} cond min-h-9 py-1 font-bold ${edge}`}>
+          <div key={`team-${x.teamId}`} className={`${cols} cond min-h-9 py-1 font-bold ${edge}`}>
             <span className="flex flex-col gap-0.5 text-sm leading-none text-board-muted">
               {x.seed}
-              {x.tag && <span title="Automatic bid" className="text-[9.5px] tracking-[0.06em] text-board-text">{x.tag}</span>}
+              {x.tag && <span title="Automatic bid" className="text-[9.5px] text-board-text">{x.tag}</span>}
             </span>
             <span className={`@container flex min-w-0 text-base ${tone}`}><TeamName id={x.teamId} name={x.team} abbreviate /></span>
             <span className="text-center text-[15px] text-board-muted">{x.projected}</span>
@@ -390,7 +387,7 @@ export function ConferenceRace({ outlook, names, teamId, label, sub, titleGame =
   return (
     <section className="mb-7">
       <RailHeading sub={sub}>{label}</RailHeading>
-      <div className="rounded bg-board-deep py-1.5">
+      <div className="rounded-[10px] bg-board-deep py-1.5">
         {rows.map((o) => (
           <BoardRow key={o.teamId} name={<TeamName id={o.teamId} name={names[o.teamId]} abbreviate />} record={`${o.record.conferenceWins}-${o.record.conferenceLosses}`}
             odds={formatTitleOdds(o.titleGame, o.status, titleGame)} me={o.teamId === teamId} />
@@ -426,10 +423,10 @@ export function YourPicks({ picks, names, onRemove }: { picks: RailPick[]; names
         <div className="flex flex-col gap-2">
           {[...byDate].map(([when, ps]) => (
             <div key={when}>
-              {when && <h4 className="cond mb-1 text-xs font-bold tracking-[0.08em] text-ink-muted uppercase">{when}</h4>}
+              {when && <h4 className="cond mb-1 text-xs font-bold text-ink-muted">{when}</h4>}
               <ul className="flex flex-col gap-1">
                 {ps.map((p) => (
-                  <li key={p.id} className="flex items-center gap-1.5 rounded-[2px] border border-rule bg-white pl-2 text-[13px]">
+                  <li key={p.id} className="flex items-center gap-1.5 rounded-[7px] border border-rule bg-white pl-2 text-[13px]">
                     <PickTeam id={p.winner} name={names[p.winner]} />
                     {p.wins ? <span className="text-ink-muted">wins {p.wins}</span> : p.loser !== null && (
                       <>
@@ -461,7 +458,7 @@ export function BestShotCard({ shot, locks, filled, onFill, lab }: { shot: BestS
   const off = shot.steps.some((s) => state(s) === "off");
   let k = 0;
   const value = (v: string, add: string | null, lit: boolean, dim: boolean) => (
-    <span className={`plate text-right text-xl ${dim ? "text-board-muted" : lit ? "text-lamp" : "text-white"}`}>
+    <span className={`plate text-right text-xl ${dim ? "text-board-muted" : lit ? "text-lamp" : "text-board-bright"}`}>
       {v}
       {add && <small className={`mt-0.5 block font-sans text-[11px] font-semibold ${add.startsWith("+") ? "text-root" : "text-board-muted"}`}>{add}</small>}
     </span>
@@ -469,12 +466,12 @@ export function BestShotCard({ shot, locks, filled, onFill, lab }: { shot: BestS
   return (
     <section aria-labelledby="shot" className="mt-8">
       <Heading id="shot" sub={shot.sub}>{shot.title}</Heading>
-      <div className="rounded bg-board-deep px-4 pb-3.5 pt-3.5 text-board-text">
-        <p className="cond text-xl font-extrabold leading-tight text-white md:text-[26px]">{shot.headline}</p>
+      <div className="rounded-[10px] bg-board-deep px-4 pb-3.5 pt-3.5 text-board-text">
+        <p className="cond text-xl font-extrabold leading-tight text-board-bright md:text-[26px]">{shot.headline}</p>
         <div role="table" className="mt-2.5 grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem] gap-x-2.5">
           <div role="row" className="contents">
             {shot.columns.map((c, i) => (
-              <span role="columnheader" key={c} className={`cond pb-1.5 text-[11px] font-bold tracking-[0.08em] text-board-muted ${i > 0 ? "text-right" : ""}`}>{c}</span>
+              <span role="columnheader" key={c} className={`cond pb-1.5 text-[11px] font-bold text-board-muted ${i > 0 ? "text-right" : ""}`}>{c}</span>
             ))}
           </div>
           {shot.steps.map((s) => {
@@ -484,10 +481,10 @@ export function BestShotCard({ shot, locks, filled, onFill, lab }: { shot: BestS
               <div role="row" key={s.text} className="contents">
                 <div role="cell" className="flex items-start gap-2.5 border-t border-board-line py-2.5">
                   <span aria-label={st === "done" ? "Picked" : st === "off" ? "Off this path" : undefined}
-                    className={`plate mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[15px] ${
-                      today ? "border border-board-line text-board-muted" : st === "off" ? "border-2 border-hurt text-white" : st === "done" || end ? "bg-lamp text-plate-ink" : "bg-board-muted text-plate-ink"}`}>{n}</span>
+                    className={`plate mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-[7px] text-[15px] ${
+                      today ? "border border-board-line text-board-muted" : st === "off" ? "border-2 border-hurt text-board-bright" : st === "done" || end ? "bg-lamp text-plate-ink" : "bg-board-muted text-plate-ink"}`}>{n}</span>
                   <span className="min-w-0">
-                    <b className={`cond block text-[17px] font-bold leading-tight ${today ? "text-board-muted" : "text-white"}`}>{s.text}</b>
+                    <b className={`cond block text-[17px] font-bold leading-tight ${today ? "text-board-muted" : "text-board-bright"}`}>{s.text}</b>
                     {s.detail && <i className="mt-0.5 block text-xs not-italic text-board-muted">{s.detail}</i>}
                   </span>
                 </div>
@@ -499,8 +496,8 @@ export function BestShotCard({ shot, locks, filled, onFill, lab }: { shot: BestS
         </div>
         <p className="border-t border-board-line pt-2.5 text-xs text-board-muted">{off ? shot.left : shot.note}</p>
         <span className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onFill} className={`cond h-11 rounded-[3px] px-4 text-[17px] lg:h-10 font-bold tracking-[0.05em] ${filled ? "border border-lamp text-lamp hover:bg-lamp hover:text-plate-ink" : "bg-lamp text-plate-ink hover:brightness-105"}`}>{filled ? "Undo this path" : shot.fill}</button>
-          <Link href={lab} className="cond flex h-11 items-center gap-1.5 rounded-[3px] border border-board-line px-3.5 lg:h-10 text-[17px] font-bold tracking-[0.05em] text-board-text hover:border-board-muted">Try it in the Lab <span aria-hidden className="text-lamp">→</span></Link>
+          <button type="button" onClick={onFill} className={`cond h-11 rounded-[7px] px-4 text-[17px] lg:h-10 font-bold ${filled ? "border border-lamp text-lamp hover:bg-lamp hover:text-plate-ink" : "bg-lamp text-plate-ink hover:brightness-105"}`}>{filled ? "Undo this path" : shot.fill}</button>
+          <Link href={lab} className="cond flex h-11 items-center gap-1.5 rounded-[7px] border border-board-line px-3.5 lg:h-10 text-[17px] font-bold text-board-text hover:border-board-muted">Try it in the Lab <span aria-hidden className="text-lamp">→</span></Link>
         </span>
       </div>
     </section>

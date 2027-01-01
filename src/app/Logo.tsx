@@ -1,17 +1,15 @@
 type LogoProps = {
   size?: number;
-  /** Ball color. Defaults to the cream of the board's plates. */
+  /** Ball color. Defaults to the header's mint lamp. */
   color?: string;
-  /** Pulse and lace color. Defaults to the board green. */
+  /** Pulse color. Defaults to the header's near-black. */
   pulse?: string;
-  /** Drop the lace ticks and thicken the pulse; use below ~48px. */
-  simple?: boolean;
   /** Hide from screen readers when the name is already in adjacent text. */
   decorative?: boolean;
 };
 
-/** The football mark: its laces form a pulse line. */
-export function Logo({ size = 48, color = "#F3F0E6", pulse = "#133F2E", simple = size < 48, decorative = false }: LogoProps) {
+/** The mark: a football whose laces are a pulse line. At 24px and under the pulse thickens so it holds. */
+export function Logo({ size = 48, color = "#2EDBA0", pulse = "#091410", decorative = false }: LogoProps) {
   return (
     <svg
       width={size}
@@ -20,38 +18,18 @@ export function Logo({ size = 48, color = "#F3F0E6", pulse = "#133F2E", simple =
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": "Mathematically Alive" })}
     >
       <g transform="rotate(-30 70 70)">
-        <path d="M8 70 Q70 2 132 70 Q70 138 8 70 Z" fill={color} />
-        {simple ? (
-          <path
-            d="M30 70 H54 L62 50 L76 90 L84 70 H110"
-            fill="none"
-            stroke={pulse}
-            strokeWidth={14}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : (
-          <>
-            <path
-              d="M22 54 Q24 70 22 86 M118 54 Q116 70 118 86"
-              fill="none"
-              stroke={pulse}
-              strokeWidth={4}
-              strokeLinecap="round"
-              opacity={0.9}
-            />
-            <path
-              d="M34 70 H54 L60 57 L68 86 L76 48 L83 70 H106"
-              fill="none"
-              stroke={pulse}
-              strokeWidth={6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path d="M40 63 V77 M47 63 V77 M90 63 V77 M98 63 V77" stroke={pulse} strokeWidth={4} strokeLinecap="round" />
-          </>
-        )}
+        <path d={BALL} fill={color} stroke={color} strokeWidth={14} strokeLinejoin="round" />
+        <path d={PULSE} fill="none" stroke={pulse} strokeWidth={size <= 24 ? 12 : 9} strokeLinecap="round" strokeLinejoin="round" />
       </g>
     </svg>
   );
 }
+
+/** The ball: two arcs meeting in points, rounded by its own stroke. */
+export const BALL = "M14 70 A69 69 0 0 1 126 70 A69 69 0 0 1 14 70 Z";
+/** The laces: a heartbeat across the ball. */
+export const PULSE = "M28 70 H44 L54 58 L67 92 L80 46 L90 70 H112";
+
+/** The mark as a standalone SVG document (favicons, share images). */
+export const logoSvg = (ball: string, pulse: string, width = 9) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" role="img" aria-label="Mathematically Alive"><g transform="rotate(-30 70 70)"><path d="${BALL}" fill="${ball}" stroke="${ball}" stroke-width="14" stroke-linejoin="round"/><path d="${PULSE}" fill="none" stroke="${pulse}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;

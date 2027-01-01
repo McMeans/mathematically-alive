@@ -60,11 +60,11 @@ export function TeamList({ conferences, year, names, abbreviations, selectedId, 
           {conferences.length > 1 && (
             // A native select, so phones get the OS picker; laid invisibly over the short name and a chevron. A search
             // spans every conference, so it reads "All" until a conference is picked again.
-            <span className="relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-[3px] border border-board-line bg-white/[0.06] px-3 hover:border-board-muted focus-within:border-board-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp lg:min-h-10">
-              <span aria-hidden className="cond pointer-events-none text-[15px] font-bold tracking-[0.04em] text-white">
+            <span className="relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-[7px] border border-board-line bg-btn px-3 hover:border-board-muted focus-within:border-board-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp lg:min-h-10">
+              <span aria-hidden className="cond pointer-events-none text-[15px] font-bold text-board-bright">
                 {all ? "All" : conferenceShort(shown)}
               </span>
-              <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none h-2.5 w-2.5 shrink-0 text-lamp"><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>
+              <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none h-2.5 w-2.5 shrink-0 text-board-muted"><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>
               <select
                 aria-label="Conference"
                 value={all ? ALL : shown}
@@ -79,7 +79,7 @@ export function TeamList({ conferences, year, names, abbreviations, selectedId, 
             </span>
           )}
           <label htmlFor={searchId} className="sr-only">Find a team</label>
-          <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] border border-board-line bg-white/[0.06] px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp focus-within:border-board-muted lg:min-h-10">
+          <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-board-line bg-btn px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lamp focus-within:border-board-muted lg:min-h-10">
             <svg viewBox="0 0 20 20" aria-hidden className="h-4 w-4 shrink-0 text-board-muted"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M13 13l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             <input
               id={searchId}
@@ -88,11 +88,11 @@ export function TeamList({ conferences, year, names, abbreviations, selectedId, 
               onChange={(e) => setQ(e.target.value)}
               placeholder="Find a team"
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-board-muted"
+              className="min-w-0 flex-1 bg-transparent text-[15px] text-board-bright outline-none placeholder:text-board-muted"
             />
           </span>
         </div>
-        <div className="cond flex items-end gap-2 px-3 pb-1.5 text-xs font-bold tracking-[0.08em] text-board-muted">
+        <div className="cond flex items-end gap-2 px-3 pb-1.5 text-xs font-bold text-board-muted">
           <SortButton on={sortName} onClick={() => setBy("name")} title="Sort by team name, A to Z" className="w-auto justify-start text-left">Team</SortButton>
           <span className="flex-1" />
           <SortButton on={sortPlayoff} onClick={() => setBy("playoff")} title="Sort by playoff odds">Playoff</SortButton>
@@ -112,18 +112,18 @@ export function TeamList({ conferences, year, names, abbreviations, selectedId, 
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   onSelect?.(id);
                 }}
-                className={`flex min-h-11 items-center gap-2.5 px-3 py-1.5 ${selected ? "bg-lamp/10 shadow-[inset_3px_0_0_var(--color-lamp)]" : "hover:bg-white/[0.05]"}`}
+                className={`flex min-h-11 items-center gap-2.5 px-3 py-1.5 ${selected ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : "hover:bg-btn-hover"}`}
               >
-                <TeamLogo id={id} size="22px" />
+                <TeamLogo id={id} dark size="22px" />
                 <span className="min-w-0 flex-1">
-                  <span className={`cond block truncate text-[17px] font-bold leading-5 ${selected ? "text-lamp" : "text-white"}`}>{t.name}</span>
+                  <span className={`cond block truncate text-[17px] font-bold leading-5 ${selected ? "text-lamp" : "text-board-bright"}`}>{t.name}</span>
                   <span className="block text-[11px] leading-4 text-board-muted">{o.record}</span>
                 </span>
-                <span className={`plate w-14 text-right text-[19px] ${selected ? "text-lamp" : o.playoffOut ? "text-board-muted" : sortTitle ? "text-board-text" : "text-white"}`}>
+                <span className={`plate w-14 text-right text-[19px] ${selected ? "text-lamp" : o.playoffOut ? "text-board-muted" : sortTitle ? "text-board-text" : "text-board-bright"}`}>
                   {o.playoff}
                 </span>
                 {titles && (
-                  <span className={`plate w-14 text-right text-[19px] ${selected ? "text-lamp" : o.titleOut ? "text-board-muted" : sortTitle ? "text-white" : "text-board-text"}`}>
+                  <span className={`plate w-14 text-right text-[19px] ${selected ? "text-lamp" : o.titleOut ? "text-board-muted" : sortTitle ? "text-board-bright" : "text-board-text"}`}>
                     {o.title ?? "—"}
                   </span>
                 )}
@@ -143,7 +143,7 @@ function SortButton({ on, onClick, title, className = "w-14", children }: {
 }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} title={title}
-      className={`cond flex min-h-11 items-center justify-end gap-0.5 text-right leading-tight tracking-[0.08em] hover:text-white lg:min-h-0 ${className} ${on ? "text-lamp" : ""}`}>
+      className={`cond flex min-h-11 items-center justify-end gap-0.5 text-right leading-tight hover:text-board-bright lg:min-h-0 ${className} ${on ? "text-board-bright" : ""}`}>
       {children}
       {/* A stemmed arrow, so it doesn't read as the conference dropdown's chevron. */}
       {on && <svg aria-hidden viewBox="0 0 12 12" className="h-2.5 w-2.5 shrink-0"><path d="M6 1.5v8M2.5 6.5 6 10l3.5-3.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="square" /></svg>}

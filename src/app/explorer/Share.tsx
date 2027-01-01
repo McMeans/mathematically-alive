@@ -54,8 +54,8 @@ export function ShareButton({ className = "", link, board = false, label }: {
   }
 
   const look = board
-    ? `${BOARD_ACTION} border-plate bg-plate text-plate-ink hover:border-white hover:bg-white`
-    : `cond min-h-11 lg:min-h-10 rounded-[3px] border border-rule bg-white px-3 text-[15px] tracking-[0.05em] text-ink hover:border-ink-muted`;
+    ? `${BOARD_ACTION} border-plate bg-plate text-plate-ink hover:brightness-105`
+    : `cond min-h-11 lg:min-h-10 rounded-[7px] border border-rule bg-board-deep px-3 text-[15px] text-ink hover:bg-btn-hover`;
   return (
     <button
       type="button"

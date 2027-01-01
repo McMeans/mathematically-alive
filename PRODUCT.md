@@ -40,7 +40,7 @@ Four things together, which odds-only sites don't offer:
 ## Brand Commitments
 
 - Name: Mathematically Alive. Tagline: "Every path to the playoff, for every team."
-- Design B, the stadium scoreboard, is binding (AGENTS.md, drafts in `docs/redesign/b-*.html`): a green board with lit numbers and an amber lamp for what's picked, on a light gray ground; Saira Condensed for board lettering and numbers, Public Sans for reading. Light-only.
+- The vitals monitor is binding (AGENTS.md, `docs/DESIGN.md`, `docs/style-guide.html`): a near-black header with a mint lamp over light green-gray grounds with light cards, one emerald for what's picked or yours, green and red only for gains and losses; Sofia Sans Semi Condensed for lettering, DM Sans for reading, JetBrains Mono for numbers. Light-only for now.
 - Mark: a football whose laces form a pulse line (`src/app/Logo.tsx`, `src/app/icon.svg`, `public/logo.svg`).
 
 ## Evidence on Hand

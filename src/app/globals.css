@@ -3,45 +3,60 @@
 /* Screens tall enough to pin a block above a scrolling list without squeezing the list. */
 @custom-variant tall (@media (min-height: 640px));
 
-/* Brand: the stadium scoreboard (design B). A green board with lit numbers, an amber lamp for what's picked or
-   matters most, on a light gray ground. Saira Condensed for board lettering and numbers, Public Sans for reading.
-   The site is light-only. */
-@theme {
-  --color-board: #133f2e;
-  --color-board-deep: #0c2c20;
-  --color-board-deeper: #0a241a;
-  --color-board-line: #2a5a46;
-  --color-board-text: #d7e4dc;
-  --color-board-muted: #9fbcae;
-  --color-plate: #f3f0e6;
-  --color-plate-ink: #121a16;
-  --color-lamp: #f2b134;
-  /* Amber as text on the light ground (the lamp itself is too light there). */
-  --color-lamp-ink: #8a5d00;
-  --color-root: #5fd08f;
-  --color-ground: #e4e7e5;
-  --color-paper: #f6f8f7;
-  --color-ink: #15201b;
-  --color-ink-soft: #3d4a43;
-  --color-ink-muted: #5d6a63;
-  --color-rule: #d6d4cc;
-  --color-help: #1d6b46;
-  --color-hurt: #a3281c;
-  /* A loss in odds, lit on the board (the counterpart of `root`). */
-  --color-drop: #f0806e;
+/* Brand: the vitals monitor. A near-black header with a mint lamp, light green-gray grounds with light cards, and
+   one emerald for what's picked or yours. Sofia Sans Semi Condensed for lettering and every number, DM Sans for
+   reading. Light-only for now: every color is a token, and the `board-*`, `lamp`, `plate`, `root` and `drop` tokens are
+   set again inside `.board-dots` (the dark header), so one component reads right on either surface.
 
-  /* Earlier tokens, mapped onto the board's palette so every view speaks it. */
-  --color-navy: #15201b;
-  --color-turf: #1d6b46;
-  --color-turf-ink: #17603c;
-  --color-marker: #f2b134;
-  --color-marker-text: #8a5d00;
-  --color-mist: #f6f8f7;
+   Roles: `lamp` is a pick (a filled game side, a bracket slot), lit Reset, and your team; `root` is a gain in odds
+   (the +N, the move up), `drop` a loss; ranks, seeds and cut lines stay neutral. */
+@theme {
+  /* Cards on the light page: a game board, a race, a list. */
+  --color-board: #f2f7f4;
+  --color-board-deep: #fafdfb;
+  --color-board-deeper: #e2ece6;
+  --color-board-line: #c4d4ca;
+  --color-board-bright: #0e1a15;
+  --color-board-text: #23332c;
+  --color-board-muted: #465b51;
+  /* A button or game side at rest, and hovered. */
+  --color-btn: #ecf4ef;
+  --color-btn-hover: #e0ece5;
+  /* Lit Reset, the same emerald on the header and the page. */
+  --color-emerald: #076e4d;
+  --color-emerald-hover: #055a3e;
+  /* Your team's row. */
+  --color-me: #dcf1e6;
+  --color-plate: #12241d;
+  --color-plate-ink: #fafdfb;
+  --color-lamp: #076e4d;
+  --color-lamp-hover: #055a3e;
+  /* The lamp as text on the light ground. */
+  --color-lamp-ink: #076e4d;
+  --color-root: #0b7d57;
+  --color-drop: #bd242a;
+  --color-ground: #e8efea;
+  --color-paper: #f2f7f4;
+  --color-ink: #0e1a15;
+  --color-ink-soft: #2a3c34;
+  --color-ink-muted: #465b51;
+  --color-rule: #c4d4ca;
+  --color-help: #0b7d57;
+  --color-hurt: #bd242a;
+
+  /* Earlier tokens, mapped onto the palette so every view speaks it. */
+  --color-navy: #0e1a15;
+  --color-turf: #076e4d;
+  --color-turf-ink: #076e4d;
+  --color-marker: #076e4d;
+  --color-marker-text: #076e4d;
+  --color-mist: #f2f7f4;
   --color-teal: #0e7490;
   --color-teal-ink: #0b5466;
 
-  --font-sans: var(--font-public-sans);
-  --font-display: var(--font-saira);
+  --font-sans: var(--font-dm-sans);
+  --font-display: var(--font-sofia);
+  --font-mono: var(--font-jetbrains);
 }
 
 body {
@@ -54,16 +69,8 @@ body {
   background: var(--color-lamp);
   color: var(--color-plate-ink);
 }
-/* The focus ring: board green on the light grounds (amber is 1.5:1 there), amber on the board, where green would vanish.
-   `--focus` is set on what sits inside a board surface and inherited from there, so a board-colored button on the
-   ground keeps the green ring. */
+/* The focus ring: the lamp of whatever surface it sits on (emerald on the page, mint on the header). */
 :root {
-  --focus: var(--color-board);
-}
-.board-dots > *,
-.bg-board > *,
-.bg-board-deep > *,
-.bg-board-deeper > * {
   --focus: var(--color-lamp);
 }
 /* In the base layer, so a field whose box shows the ring (the team searches) can turn it off with outline-none. */
@@ -74,21 +81,51 @@ body {
   }
 }
 
-/* The board's dot texture, for the header. */
+/* The header: a near-black monitor with a faint mint grid. Inside it the board tokens turn dark. */
 .board-dots {
+  --color-board: #131c19;
+  --color-board-deep: #0b1210;
+  --color-board-deeper: #1b2723;
+  --color-board-line: #314a41;
+  --color-board-bright: #f4f8f6;
+  --color-board-text: #d8e4de;
+  --color-board-muted: #9db5aa;
+  --color-btn: rgba(255, 255, 255, 0.05);
+  --color-btn-hover: rgba(255, 255, 255, 0.09);
+  --color-me: rgba(46, 219, 160, 0.12);
+  --color-lamp: #2edba0;
+  --color-lamp-hover: #4ce6b1;
+  --color-lamp-ink: #2edba0;
+  --color-plate: #f2f6f3;
+  --color-plate-ink: #091410;
+  --color-root: #2edba0;
+  --color-drop: #ff8378;
+  --focus: var(--color-lamp);
   background-color: var(--color-board);
-  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1.2px);
-  background-size: 6px 6px;
+  background-image:
+    linear-gradient(to right, rgba(46, 219, 160, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(46, 219, 160, 0.055) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--color-board-text);
 }
-/* Board lettering: condensed, upper case. */
+/* Lettering: condensed, mixed case, a touch of tracking. Unlayered, so it wins over a stray tracking utility. */
 .cond {
-  font-family: var(--font-saira), sans-serif;
-  text-transform: uppercase;
+  font-family: var(--font-sofia), sans-serif;
+  letter-spacing: 0.01em;
+}
+/* Track a mixed-case heading in as it grows. */
+h1.cond,
+h2.cond {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 /* A number lit on the board: it flips once when it changes. */
+/* A number on the board: mono, tabular. */
 .plate {
-  font-family: var(--font-saira), sans-serif;
-  font-weight: 800;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 .plate-hang {
@@ -197,4 +234,38 @@ body {
   .chase > span:nth-child(2) {
     background: var(--color-lamp);
   }
+}
+
+/* A segmented control on the page (pane switches, week tabs): a tinted track, the chosen option a raised white chip. */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-ink) 13%, var(--color-ground));
+}
+.seg > button {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: color-mix(in srgb, var(--color-ink) 70%, transparent);
+}
+.seg > button:hover {
+  color: var(--color-ink);
+}
+.seg > button[aria-pressed="true"],
+.seg > button[aria-selected="true"] {
+  background: var(--color-board-deep);
+  border-color: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgba(14, 26, 21, 0.14);
+}
+/* A native select dressed as a button, with one chevron for every dropdown. */
+.select {
+  appearance: none;
+  background-color: var(--color-board-deep);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8 9.5 4.5' stroke='%23465b51' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+  padding-right: 34px;
 }

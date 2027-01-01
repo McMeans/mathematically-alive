@@ -312,6 +312,8 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       pickTitle(id.slice(1), undefined);
     } else onPick(Number(id.slice(1)), undefined);
   }
+  const hasWeeks = board?.titleWeek || tree.weeks.some((w) => w.played || w.own || w.nonConference);
+  const canPickWeek = board?.titleWeek?.mine || tree.weeks.some((w) => w.own || w.nonConference?.won === null);
   const outLine = titleGameOutLine(conference, me, common.year);
   const numLabels = { titleGame: words.short, playoff: labels.playoff, projected: labels.projected, projectedNote: labels.projectedNote };
   return (
@@ -337,14 +339,14 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
         <>
           {intro && <p className="mb-4 text-[15px] text-ink-soft">{intro}</p>}
           {board && board.records.length > 0 && <WhatItTakes board={board} raceLabel={words.short} />}
-          <section aria-labelledby="weeks">
-            <Heading id="weeks" sub={`${team.name}’s playoff and ${words.odds} after each of its own results. Tap one to lock it.`}>Week by week</Heading>
-            {note && <p role="status" className="mb-2 text-sm font-semibold text-lamp-ink">{note}</p>}
+          {note && <p role="status" className="mb-2 text-sm font-semibold text-lamp-ink">{note}</p>}
+          {hasWeeks && <section aria-labelledby="weeks">
+            <Heading id="weeks" sub={canPickWeek && `${team.name}’s playoff and ${words.odds} after each of its own results. Tap one to lock it.`}>Week by week</Heading>
             {outLine && <p className="mb-2 text-[13px] text-ink-muted">{outLine}</p>}
             <WeekByWeek weeks={tree.weeks} outlook={me} board={board} teamId={teamId} team={team.name} names={names} locks={locks} onPick={onPick}
               title={titlePick} onTitle={onTitle} labels={numLabels} settled={outLine !== null} titleGame={words.titleGame} />
             {tree.footnote && <p className="mt-2 text-xs text-ink-muted">{tree.footnote}</p>}
-          </section>
+          </section>}
           {helpBoard && helpBoard.help.length > 0 && <HelpElsewhere board={helpBoard} locks={locks} onPick={onHelpPick} labels={numLabels} />}
           {shot && <BestShotCard shot={shot} locks={locks} filled={wayOn} onFill={toggleWay} lab={labHref(shotLocks, teamId, titles)} />}
         </>
@@ -393,10 +395,10 @@ export function IndependentExplorer({ initial, ...common }: Common & { initial: 
       main={
         <>
           {board && board.records.length > 0 && <WhatItTakes board={board} />}
-          <section aria-labelledby="weeks">
+          {result.games.length > 0 && <section aria-labelledby="weeks">
             <Heading id="weeks" sub={`${team.name}’s playoff odds after each of its results. Tap one to lock it.`}>Week by week</Heading>
             <IndependentWeeks games={result.games} board={board} teamId={teamId} team={team.name} locks={locks} onPick={pick} labels={numLabels} />
-          </section>
+          </section>}
           {helpBoard && helpBoard.help.length > 0 && <HelpElsewhere board={helpBoard} locks={locks} onPick={onHelpPick} labels={numLabels} />}
         </>
       }
@@ -471,7 +473,7 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
   const team = teams.find((t) => t.id === teamId)!;
   const long = team.name.length > LONG_NAME;
   const openLab = (
-    <>Open picks in Lab{picks > 0 && <span className="font-sans text-xs font-semibold normal-case tracking-normal text-board-muted"> · {picks} pick{picks === 1 ? "" : "s"}</span>} <span aria-hidden className="text-lamp">→</span></>
+    <>Open picks in Lab{picks > 0 && <span className="font-sans text-xs font-semibold text-board-muted"> · {picks} pick{picks === 1 ? "" : "s"}</span>} <span aria-hidden>→</span></>
   );
   // Undo, Reset, Share: the same suite, in the same order, as the Lab's header. Below `sm` all three are icon squares,
   // to sit in the name line beside the team.
@@ -483,7 +485,7 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
       <ShareButton board label="Share" className={picks === 0 ? "opacity-55" : ""} />
     </div>
   );
-  const labLink = "cond inline-flex items-center gap-1 whitespace-nowrap text-[15px] font-bold tracking-[0.05em] text-board-text transition-colors hover:text-white";
+  const labLink = "cond inline-flex items-center gap-1 whitespace-nowrap text-[15px] font-bold text-board-text transition-colors hover:text-board-bright";
   const chevron = (cls: string) => <svg aria-hidden viewBox="0 0 12 12" className={`transition-transform ${cls} ${sheet ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>;
   const pickerLabel = `${team.name}: change team`;
   const list = (
@@ -510,9 +512,9 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
             <div className="relative flex h-[52px] items-center gap-2 pl-3.5 pr-2 md:px-6">
               <button type="button" ref={stripPicker} aria-expanded={sheet} aria-controls="team-sheet-strip" aria-label={pickerLabel} onClick={() => setSheet(!sheet)}
                 className="relative z-30 flex h-11 min-w-0 flex-1 items-center gap-2 text-left">
-                <TeamLogo id={teamId} size="1.5rem" />
+                <TeamLogo id={teamId} dark size="1.5rem" />
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={`cond min-w-0 font-extrabold tracking-[0.03em] text-white ${team.name.length > STRIP_NAME ? "line-clamp-2 text-[15px] leading-[1.05]" : "truncate text-xl leading-none"}`}>{team.name}</span>
+                  <span className={`cond min-w-0 font-extrabold text-board-bright ${team.name.length > STRIP_NAME ? "line-clamp-2 text-[15px] leading-[1.05]" : "truncate text-xl leading-none"}`}>{team.name}</span>
                   <span className="truncate text-[11.5px] leading-none text-board-muted">{record}</span>
                 </span>
                 <span className="shrink-0 text-board-muted">{chevron("h-3.5 w-3.5")}</span>
@@ -536,12 +538,12 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
                 {/* The team picker, as a field with the chevron in its own cell: the name, the record under it. The name is
                     never cut: it steps down a size, then wraps. */}
                 <button type="button" ref={deskPicker} aria-expanded={sheet} aria-controls="team-sheet" aria-label={pickerLabel} onClick={() => setSheet(!sheet)}
-                  className={`flex max-w-full items-stretch rounded-[3px] border bg-white/[0.04] text-left transition-colors hover:border-board-muted hover:bg-white/[0.07] ${sheet ? "border-board-muted" : "border-board-line"}`}>
-                  <span className={`cond flex min-w-0 items-center gap-2.5 px-3 py-2 text-[32px] text-white ${long ? "" : "tall:lg:text-[40px]"}`}>
-                    <TeamLogo id={teamId} size="1.1em" />
+                  className={`flex max-w-full items-stretch rounded-[7px] border bg-btn text-left transition-colors hover:border-board-muted hover:bg-btn-hover ${sheet ? "border-board-muted" : "border-board-line"}`}>
+                  <span className={`cond flex min-w-0 items-center gap-2.5 px-3 py-2 text-[32px] text-board-bright ${long ? "" : "tall:lg:text-[40px]"}`}>
+                    <TeamLogo id={teamId} dark size="1.1em" />
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="min-w-0 break-words font-extrabold leading-[0.95]">{team.name}</span>
-                      <span className="font-sans text-[13px] font-medium normal-case leading-none tracking-normal text-board-muted">{record}</span>
+                      <span className="font-sans text-[13px] font-medium leading-none text-board-muted">{record}</span>
                     </span>
                   </span>
                   <span className="flex w-11 items-center justify-center border-l border-board-line text-board-text">{chevron("h-5 w-5")}</span>
@@ -586,18 +588,19 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
 }
 
 /**
- * The header's main numbers in one board-deep band of equal cells, label over lit number, the lead one's label in white.
- * Phones use each label's short form ("Title game").
+ * The header's main numbers as a row of tiles, label over number; the lead one (the playoff) wider, its label bright
+ * and its number a step larger. Phones use each label's short form ("Title game").
  */
 function OddsBand({ scores }: { scores: Score[] }) {
+  const cols = scores.length > 1 ? `minmax(0,1.45fr) repeat(${scores.length - 1}, minmax(0, 1fr))` : "minmax(0, 1fr)";
   return (
-    <div className="grid border-t border-board-line bg-board-deep" style={{ gridTemplateColumns: `repeat(${scores.length}, minmax(0, 1fr))` }}>
+    <div className="grid gap-2 px-3.5 pb-2.5 md:px-6 tall:md:pb-3" style={{ gridTemplateColumns: cols }}>
       {scores.map((s) => (
-        <div key={s.label} className="flex min-w-0 flex-col gap-0.5 px-3.5 pb-2 pt-1.5 not-first:border-l not-first:border-board-line md:px-6 tall:md:gap-1 tall:md:pb-3 tall:md:pt-2.5">
-          <span className={`cond truncate text-[11px] font-bold tracking-[0.08em] tall:md:text-xs ${s.lead ? "text-white" : "text-board-muted"}`}>
+        <div key={s.label} className="flex min-w-0 flex-col gap-0.5 rounded-[10px] border border-board-line bg-btn px-3 py-1.5 tall:md:py-2">
+          <span className={`cond truncate text-xs font-semibold ${s.lead ? "text-board-bright" : "text-board-muted"}`}>
             {s.short ? <><span className="sm:hidden">{s.short}</span><span className="hidden sm:inline">{s.label}</span></> : s.label}
           </span>
-          <Lit value={s.value} className="text-[26px] text-white tall:md:text-4xl tall:lg:text-[44px]" />
+          <Lit value={s.value} className={`text-board-bright ${s.lead ? "text-[28px] tall:md:text-[40px]" : "text-[22px] tall:md:text-[32px]"}`} />
         </div>
       ))}
     </div>
@@ -611,11 +614,11 @@ function OddsBand({ scores }: { scores: Score[] }) {
 function PlayoffRoad({ detail }: { detail: { label: string; value: string }[] }) {
   if (detail.length === 0) return null;
   return (
-    <div className="order-first flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-board-line bg-board-deep px-3.5 py-1.5 md:px-6 tall:md:order-none tall:md:border-b-0 tall:md:border-t">
-      <span className="cond text-[11px] font-bold tracking-[0.1em] text-board-muted">Playoff road</span>
+    <div className="order-first flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-board-line px-3.5 py-1.5 md:px-6 tall:md:order-none tall:md:border-b-0 tall:md:pb-2.5 tall:md:pt-0">
+      <span className="cond text-xs font-semibold text-board-muted">Playoff road</span>
       {detail.map((d) => (
         <span key={d.label} className="inline-flex items-baseline gap-1.5">
-          <span className="cond text-[11px] font-bold tracking-[0.08em] text-board-muted">{d.label}</span>
+          <span className="cond text-xs font-semibold text-board-muted">{d.label}</span>
           <Lit value={d.value} className="text-[15px] text-board-text" />
         </span>
       ))}
@@ -630,7 +633,7 @@ function Loading({ name }: { name?: string }) {
     <div className="sticky top-0 z-10 -mx-4 -mt-4 h-0 tall:md:-mx-6 tall:md:-mt-6">
       <div className="flex h-dvh justify-center bg-ground/75 pt-24">
         {/* A small board: three lamps light in turn, then the team's name in board lettering. */}
-        <div role="status" className="board-dots cond flex h-fit items-center gap-3 rounded px-4 py-2.5 text-[15px] font-bold tracking-wide text-board-text shadow-lg">
+        <div role="status" className="board-dots cond flex h-fit items-center gap-3 rounded-[10px] px-4 py-2.5 text-[15px] font-bold text-board-text shadow-lg">
           <span aria-hidden className="chase flex gap-1.5">
             <span />
             <span />

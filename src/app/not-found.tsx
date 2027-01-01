@@ -23,12 +23,12 @@ export default function NotFound() {
         <SiteBar current={null} teams="/" lab="/lab" through={through} asOf={asOf} find={find} />
       </header>
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-        <Logo size={64} color="var(--color-board)" pulse="var(--color-plate)" decorative />
+        <Logo size={64} color="var(--color-lamp)" pulse="var(--color-paper)" decorative />
         <h1 className="cond text-3xl font-extrabold text-ink">No page here</h1>
         <p className="max-w-md text-sm text-ink-soft">
           That team or page isn&rsquo;t on Mathematically Alive. It covers FBS teams: the {list([...inConferenceOrder(SUPPORTED_CONFERENCES.map((conference) => ({ conference }))).map((c) => conferenceName(c.conference)), "independents"])}.
         </p>
-        <Link href="/" className="min-h-11 cond flex items-center rounded-[3px] bg-board px-5 text-base font-bold tracking-[0.05em] text-white hover:bg-board-deep">
+        <Link href="/" className="min-h-11 cond flex items-center rounded-[7px] bg-board px-5 text-base font-bold text-board-bright hover:bg-board-deep">
           Pick a team
         </Link>
       </main>

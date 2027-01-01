@@ -49,15 +49,15 @@ Every change to `src/core` behavior ships with black-box tests in the same chang
 
 ## Brand
 
-Design B, the stadium scoreboard (drafts: `docs/redesign/b-scoreboard.html`, `docs/redesign/b-lab.html`). A green board with lit numbers on a light gray ground; light-only.
+The vitals monitor (see `docs/style-guide.html`). A near-black header with a faint mint grid over light green-gray grounds with light cards; light-only for now, with every color a token so a dark theme can follow.
 
 **The full design guide is [`docs/DESIGN.md`](docs/DESIGN.md)**: tokens, type scale, components, layout (phone, desktop, short desktop), motion, accessibility, do/don't, and known drift. Read it before building UI, and update it in the same change when the design moves. The summary:
 
-- Type: Saira Condensed 600–800 for board lettering and every number (`font-display`, the `cond` and `plate` classes), Public Sans for reading (`font-sans`).
-- Colors (Tailwind tokens in `src/app/globals.css`): `board` greens for the header and game boards; `plate` cream for the current nav item and Share; `lamp` amber for a pick or the lit thing (`lamp-ink` as text on the ground); `root` green and `drop` red for gains and losses in odds on the board; `ground`/`paper` light grays with `ink` text.
-- One meaning per color: amber is what's picked or lit; green is a gain in odds, red a loss; numbers are lit digits on the board, never boxes. Only buttons get an outline; a pick fills amber.
-- Team logos from CollegeFootballData (`logos-dark` on the board, `logos` on light or amber). `TeamLogo` in `src/app/explorer/Board.tsx`.
-- Mark: a football whose laces form a pulse line. `src/app/Logo.tsx` (cream ball, board-green pulse on the board; pass `color`/`pulse` on light grounds); below 48px it drops the lace ticks. Favicon `src/app/icon.svg` and `public/logo.svg` are the board-green ball with a cream pulse.
+- Type: Sofia Sans Semi Condensed for lettering, mixed case (`font-display`, the `cond` class); DM Sans for reading (`font-sans`); JetBrains Mono for numbers (the `plate` class).
+- Colors (Tailwind tokens in `src/app/globals.css`): the `board-*`, `btn`, `me`, `lamp`, `plate`, `root` and `drop` tokens are light on the page and set again inside `.board-dots` (the dark header), so one class reads right on both. Use `text-board-bright`, never `text-white`.
+- One meaning per color: emerald (`lamp`) is a pick, a lit Reset and your team; green (`root`) is only a gain in odds (the +N, ▲), red (`drop`) a loss. Color the change, not the percentage. Ranks, seeds, tags and cut lines stay neutral.
+- Team logos use `src/app/teamLogoSrc.ts` for CFBD defaults and reviewed alternatives on light cards, dark headers and emerald picks. `TeamLogo` in `src/app/explorer/Board.tsx`.
+- Mark: a football whose laces form a pulse line. `src/app/Logo.tsx` (mint ball, near-black pulse on the header; pass `color`/`pulse` on light grounds). Favicon `src/app/icon.svg` and `public/logo.svg` are the emerald ball with a light pulse.
 
 ## Working across agents
 
