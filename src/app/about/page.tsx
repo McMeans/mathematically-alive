@@ -29,7 +29,7 @@ const find = (data.teams as { id: number; name: string; abbreviation?: string | 
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-8">
-      <h2 className="cond mb-2 text-2xl font-extrabold uppercase tracking-[0.02em] text-ink">{title}</h2>
+      <h2 className="cond mb-2 text-2xl font-extrabold text-ink">{title}</h2>
       <div className="flex flex-col gap-3 text-[15px] leading-relaxed text-ink-soft">{children}</div>
     </section>
   );
@@ -42,7 +42,7 @@ export default function About() {
         <SiteBar current={null} teams="/" lab="/lab" through={through} asOf={asOf} find={find} />
       </header>
       <main className="mx-auto w-full max-w-xl px-4 pb-16 pt-8 md:pt-12">
-        <h1 className="cond text-4xl font-extrabold uppercase tracking-[0.02em] text-ink">How it works</h1>
+        <h1 className="cond text-4xl font-extrabold text-ink">How it works</h1>
         <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">
           Pick a college football team and see what has to happen for it to {words.goal}. Every team gets three answers: how likely it is, whether it&rsquo;s settled, and what has to happen.
         </p>
