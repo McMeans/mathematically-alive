@@ -98,7 +98,8 @@ this palette so old class names still render. Don't use them in new code.
 Three families, loaded in `src/app/layout.tsx` with `next/font/google`:
 
 - **Sofia Sans Semi Condensed** 500–800 (`--font-sofia`, Tailwind `font-display`). Lettering: headings, team names,
-  labels, buttons, tabs. Mixed case.
+  labels, buttons, tabs. Mixed case, with one exception: the page titles (`h1`), the team page's big team name and
+  the bracket champion's name are uppercase.
 - **DM Sans** (`--font-dm-sans`, Tailwind `font-sans`, the `body` default). Reading: notes, footnotes, chances, records.
 - **JetBrains Mono** 500, 700 (`--font-jetbrains`, Tailwind `font-mono`). Numbers: odds, seeds, records on a card.
 
@@ -205,7 +206,7 @@ stand in, except in race rows.
 | Result buttons on the team page | Labels use the abbreviation ("FIU wins") below 280px (`winsLabel`). |
 | Race rows in the rail | Measure the name with its rank after reserving logo and odds space. Use the abbreviation only when needed. |
 | Dock | Always the abbreviation. |
-| Lab bracket | Each slot, possible matchup and champion uses `FitName` to show full names when they fit, abbreviations otherwise. |
+| Lab bracket | Each slot and the champion use `FitName`: full name when it fits, else the abbreviation. An undecided slot always shows two abbreviations ("WAKE / FLA"), full names on hover. |
 | Headings and sentences | Always the full name. |
 
 ### Result buttons (the pick)
@@ -253,8 +254,10 @@ Tags on a row:
   then the at-large field, each block with its own title.
 - `ConferenceRace`: the five likeliest plus the page's team, record and title-game odds; the page's team is the only
   one lit (`BoardRow`).
-- Lab `Races`: per conference, the two leaders (plus the pinned team and the picked winner), a tap opening the
-  standings table (`aria-expanded`).
+- Lab `Races`: one table per conference (`labRace`), the conference name and column labels on its first line, then a
+  36px line per team: logo, rank and name (`FitName`), conference record, odds. Before a tap: the four best odds, plus
+  the pinned team (lit, even when out; its "Out" stays neutral) and the picked winner. One `btn` bar names what the tap
+  adds ("3 more alive, 8 out"); open, it heads the teams proven out. Rows look the same in both states: a tap only adds.
 
 ### Best shot
 
@@ -366,11 +369,14 @@ The iPhone icon (`src/app/apple-icon.tsx`) is the mint ball with a near-black pu
   panes keep the same widths for both views (the left pane 380px), and switching views never shifts the layout. It
   scrolls inside its own box if it must; columns are at least 5.25rem, so a four-letter abbreviation never truncates.
   Its actions sit in the heading row, right of "Bracket", like Simulate beside "Games left": Simulate, Reset (emerald
-  while the bracket has picks, disabled without) and Share bracket (`ShareButton`, the Lab link). Slots are 28px on
-  desktop, 44px on phones, with a 20px gap between rounds (24px from `md`) for the lines: 1.5px SVG elbows, measured
+  while the bracket has picks, disabled without) and Share bracket (`ShareButton`, the Lab link). Each game is one card
+  (`rounded-[8px]`, `board-line` border) holding its two slots, split by a 1px `board-line` rule; a picked slot's edge
+  turns `lamp` with its fill. Gaps are 21px both ways, and 21px down to the champion plate.
+  Slots are 30px on desktop, 44px on phones, joined by lines: 1px SVG elbows (the card border's width and color), measured
   from the laid-out games, from each game's middle across half the gap and up or down to the middle of the game it
-  feeds; `board-line`, and `lamp` once that game is picked. The "Your champion" card below the final centers the
-  logo and name together with a 4px gap. Use the abbreviation when the pair would overflow.
+  feeds; `board-line`, and `lamp` once that game is picked. Below the final, the champion gets a dark
+  header plate (`board-dots`, `rounded-[10px]`): a 44px logo, the name in caps (26px, 22px on phones), "Your champion"
+  in `lamp`, then "Seed 1" in `board-muted`.
 - The Lab's seeds and top 25 show each team's record (picks counted, a picked title game too) small in `board-muted`
   after the name. Rank tags are the current ranking only; the Lab shows no projected-seed tags beside names.
 - The Lab's top 25 opens to every FBS team with a `RankToggle` under #25: a dashed `board-line` rule with a centred
@@ -443,7 +449,7 @@ Short, eased, never bouncy. Defined in `globals.css`:
 - `.press`: 180ms transitions of background, border, text color and opacity (so a pick's fill and the beaten
   side's fade ease together), and a 0.97 press scale. Result buttons, board actions, segments and chips use it.
   The Lab's pane tabs ease their underline color.
-- The phone dock's panel and the bracket's "Your champion" line rise in (`animate-rise`) when they appear.
+- The phone dock's panel and the bracket's champion plate rise in (`animate-rise`) when they appear.
 - `prefers-reduced-motion: reduce` cuts every animation and transition to 1ms and drops the press scale.
 
 ## Accessibility

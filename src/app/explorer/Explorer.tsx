@@ -514,7 +514,7 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
                 className="relative z-30 flex h-11 min-w-0 flex-1 items-center gap-2 text-left">
                 <TeamLogo id={teamId} dark size="1.5rem" />
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={`cond min-w-0 font-extrabold text-board-bright ${team.name.length > STRIP_NAME ? "line-clamp-2 text-[15px] leading-[1.05]" : "truncate text-xl leading-none"}`}>{team.name}</span>
+                  <span className={`cond min-w-0 font-extrabold uppercase text-board-bright ${team.name.length > STRIP_NAME ? "line-clamp-2 text-[15px] leading-[1.05]" : "truncate text-xl leading-none"}`}>{team.name}</span>
                   <span className="truncate text-[11.5px] leading-none text-board-muted">{record}</span>
                 </span>
                 <span className="shrink-0 text-board-muted">{chevron("h-3.5 w-3.5")}</span>
@@ -539,7 +539,7 @@ function Frame({ teamId, conference, year, teams, conferences, names, abbreviati
                     never cut: it steps down a size, then wraps. */}
                 <button type="button" ref={deskPicker} aria-expanded={sheet} aria-controls="team-sheet" aria-label={pickerLabel} onClick={() => setSheet(!sheet)}
                   className={`flex max-w-full items-stretch rounded-[7px] border bg-btn text-left transition-colors hover:border-board-muted hover:bg-btn-hover ${sheet ? "border-board-muted" : "border-board-line"}`}>
-                  <span className={`cond flex min-w-0 items-center gap-2.5 px-3 py-2 text-[32px] text-board-bright ${long ? "" : "tall:lg:text-[40px]"}`}>
+                  <span className={`cond flex min-w-0 items-center gap-2.5 px-3 py-2 text-[32px] uppercase text-board-bright ${long ? "" : "tall:lg:text-[40px]"}`}>
                     <TeamLogo id={teamId} dark size="1.1em" />
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="min-w-0 break-words font-extrabold leading-[0.95]">{team.name}</span>

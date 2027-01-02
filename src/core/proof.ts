@@ -46,6 +46,17 @@ export function provenStatus(
 }
 
 /**
+ * The teams of `ids` proven unable to get in: the first half of `provenStatus`, without its search for a clinch, on
+ * one reading of the season. `budget`: search nodes per team; a team whose search runs out is not called out.
+ */
+export function provenOut(season: Season, conference: string, ids: readonly number[], locks: Record<number, number>, budget: number): number[] {
+  const data = conferenceData(season, conference);
+  const final = data.decided;
+  if (final) return ids.filter((id) => id !== final.homeId && id !== final.awayId);
+  return ids.filter((id) => !canFinish(data, id, locks, false, true, { left: budget }));
+}
+
+/**
  * Two teams play for the title, so when at most one other team can still get in, the team is in. Catches
  * clinches the search above runs out of budget on: each other team's elimination is a smaller search.
  */

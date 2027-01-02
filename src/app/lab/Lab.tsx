@@ -4,7 +4,7 @@
 import { FitName } from "@/app/FitName";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { conferenceShort, encodeLabBracket, labOddsChange, labShareCode, steadyLab, teamMatch, type BracketGame, type BracketSide, type LabBigGame, type LabBracketPicks, type LabConference, type LabFill, type LabLocks, type LabTeamOdds } from "@/core";
+import { conferenceShort, encodeLabBracket, labOddsChange, labRace, labShareCode, steadyLab, teamMatch, type BracketGame, type BracketSide, type LabBigGame, type LabBracketPicks, type LabConference, type LabFill, type LabLocks, type LabTeamOdds } from "@/core";
 import type { LabRequest, LabResponse, LabView } from "@/app/lab.worker";
 import { ShareButton } from "@/app/explorer/Share";
 import { TeamLogo } from "@/app/explorer/Board";
@@ -368,7 +368,7 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
         <SiteBar current="lab" teams={focus !== null ? teamPage : "/"} lab="/lab" through={through} asOf={asOf} find={teams} />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 px-3.5 py-2.5 md:px-6 md:py-3.5">
           <div className="hidden lg:block">
-            <h1 className="cond flex items-center gap-2.5 text-[32px] font-extrabold leading-none text-board-bright">Season Lab</h1>
+            <h1 className="cond flex items-center gap-2.5 text-[32px] font-extrabold uppercase leading-none text-board-bright">Season Lab</h1>
             <p className="mt-1 text-sm text-board-muted">Play out the rest of the season.</p>
           </div>
           <div aria-live="polite" className="order-5 flex min-w-0 flex-[1_0_100%] items-center border-t border-board-line pt-2.5 md:hidden">
@@ -463,7 +463,7 @@ export function Lab({ initial, bigGames, games, names, abbrs, teams, paged, rank
           </div>
           {left === "races" ? (
             <MarksContext.Provider value={ranks}>
-              <Races conferences={view.conferences} name={name} paged={pagedSet} focus={focus} />
+              <Races conferences={view.conferences} name={name} abbr={(id) => abbrs[id] ?? name(id)} paged={pagedSet} focus={focus} />
             </MarksContext.Provider>
           ) : (
             <Field view={view} ranks={ranks} fieldView={left} name={name} abbr={(id) => abbrs[id] ?? name(id)} focus={focus} focusOdds={now} />
@@ -784,13 +784,13 @@ function Bracket({ games, picked, abbr, name, onPick }: {
   const known = (s: BracketSide): { teamId: number; seed: number | null } | null =>
     "teamId" in s ? s : picked[s.winnerOf] !== undefined ? { teamId: picked[s.winnerOf], seed: seedOf.get(picked[s.winnerOf]) ?? null } : null;
   const byIndex = new Map(games.map((g) => [g.index, g]));
-  // An open slot names the two teams that could fill it: "ALA/BOIS".
+  // An open slot names the two teams that could fill it: "ALA / BOIS".
   const feed = (s: BracketSide) => {
     if ("teamId" in s) return "";
     const g = byIndex.get(s.winnerOf);
     const a = g && known(g.a), b = g && known(g.b);
     if (!a || !b) return "TBD";
-    return <FitName center name={`${name(a.teamId)} / ${name(b.teamId)}`} abbr={`${abbr(a.teamId)}/${abbr(b.teamId)}`} />;
+    return <span title={`${name(a.teamId)} or ${name(b.teamId)}`}>{abbr(a.teamId)} / {abbr(b.teamId)}</span>;
   };
   const rounds = [...new Set(games.map((g) => g.round))];
   // Rows, walked down from the final: a game fed by two games spans their rows; one with a team already in it (a
@@ -815,7 +815,9 @@ function Bracket({ games, picked, abbr, name, onPick }: {
   const champion = picked[final.index] as number | undefined;
 
   // The lines, measured from the laid-out games: out of a game's right edge at its middle, across half the gap, then
-  // up or down to the middle of the game it feeds. Remeasured whenever the box resizes (fonts, the pane, a phone turn).
+  // up or down to the middle of the game it feeds. A card is an odd number of pixels tall with its divider in the middle,
+  // and the 21px gap keeps every round's middle on a whole pixel, so a line always meets a divider. Remeasured
+  // whenever the box resizes (fonts, the pane, a phone turn).
   const box = useRef<HTMLDivElement>(null);
   const cells = useRef(new Map<number, HTMLDivElement>());
   const [wires, setWires] = useState<{ key: number; d: string }[]>([]);
@@ -833,7 +835,7 @@ function Bracket({ games, picked, abbr, name, onPick }: {
           if (!("winnerOf" in s)) continue;
           const from = cells.current.get(s.winnerOf)?.getBoundingClientRect();
           if (!from) continue;
-          const x1 = from.right - origin.left, x2 = to.left - origin.left, xm = (x1 + x2) / 2;
+          const x1 = from.right - origin.left, x2 = to.left - origin.left, xm = Math.floor((x1 + x2) / 2) + 0.5;
           next.push({ key: s.winnerOf, d: `M${x1} ${mid(from)}H${xm}V${mid(to)}H${x2}` });
         }
       }
@@ -845,25 +847,25 @@ function Bracket({ games, picked, abbr, name, onPick }: {
     return () => watch.disconnect();
   }, [games]);
 
-  const slot = (g: BracketGame, k: ReturnType<typeof known>, s: BracketSide, other: ReturnType<typeof known>) => {
-    if (!k) return <div className="flex h-11 min-w-0 items-center justify-center truncate rounded-[7px] border border-dashed border-board-line bg-board-deep px-0.5 text-[10.5px] lg:h-7 text-board-muted">{feed(s)}</div>;
+  const slot = (g: BracketGame, k: ReturnType<typeof known>, s: BracketSide, other: ReturnType<typeof known>, top: boolean) => {
+    if (!k) return <div className="flex h-11 min-w-0 items-center justify-center truncate px-1.5 text-[11px] text-board-muted lg:h-[30px]">{feed(s)}</div>;
     const on = picked[g.index] === k.teamId;
-    const label = <><span className={`w-3.5 shrink-0 text-center text-[11px] ${on ? "text-plate-ink" : "text-board-muted"}`}>{k.seed ?? ""}</span><TeamLogo id={k.teamId} selected={on} size="14px" /><FitName name={name(k.teamId)} abbr={abbr(k.teamId)} /></>;
-    const base = "cond press flex h-11 min-w-0 items-center gap-1 rounded-[7px] border px-0.5 text-[13px] font-bold lg:h-7";
-    if (g.result) return <div className={`${base} border-board-line bg-board-deep text-board-bright`}>{label}</div>;
+    const label = <><span className={`w-3.5 shrink-0 text-center text-[11px] ${on ? "text-plate-ink" : "text-board-muted"}`}>{k.seed ?? ""}</span><TeamLogo id={k.teamId} selected={on} size="16px" /><FitName name={name(k.teamId)} abbr={abbr(k.teamId)} /></>;
+    const base = `cond flex h-11 w-full min-w-0 items-center gap-1 px-1 text-[13px] font-bold transition-colors focus-visible:z-10 md:gap-1.5 md:pl-1.5 md:pr-2 lg:h-[30px] ${top ? "rounded-t-[7px]" : "rounded-b-[7px]"}`;
+    if (g.result) return <div className={`${base} text-board-bright`}>{label}</div>;
     const off = other !== null && picked[g.index] === other.teamId;
     return (
       <button type="button" aria-pressed={on} onClick={() => onPick(g.index, k.teamId)} aria-label={`${k.seed ?? ""} ${name(k.teamId)}`.trim()} title={on ? `Clear ${name(k.teamId)} pick` : `Pick ${name(k.teamId)} to win`}
-        className={`${base} text-left ${on ? "border-lamp bg-lamp text-plate-ink" : off ? "border-board-line bg-board-deep text-board-muted hover:border-board-muted" : "border-board-line bg-btn text-board-bright hover:border-board-muted"}`}>
+        className={`${base} relative text-left ${on ? "z-[1] bg-lamp text-plate-ink ring-1 ring-lamp hover:bg-lamp-hover hover:ring-lamp-hover" : off ? "text-board-muted hover:bg-btn" : "bg-btn text-board-bright hover:bg-btn-hover"}`}>
         {label}
       </button>
     );
   };
   return (
     <div className="scroll-thin -mx-1 overflow-x-auto rounded-[10px] border border-board-line bg-board-deep p-2.5">
-      <div ref={box} className="relative grid gap-x-5 gap-y-2.5 md:gap-x-6" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(5.25rem, 1fr))`, gridTemplateRows: `auto repeat(${rows}, auto)` }}>
-        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" fill="none" strokeWidth="1.5">
-          {wires.map((w) => <path key={w.key} d={w.d} className={picked[w.key] !== undefined ? "stroke-lamp" : "stroke-board-line"} />)}
+      <div ref={box} className={`relative grid gap-[21px] ${rows <= 4 ? "pb-12" : ""}`} style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(5.25rem, 1fr))`, gridTemplateRows: `auto repeat(${rows}, auto)` }}>
+        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" fill="none" strokeWidth="1" shapeRendering="crispEdges">
+          {[...wires].sort((x, y) => Number(picked[x.key] !== undefined) - Number(picked[y.key] !== undefined)).map((w) => <path key={w.key} d={w.d} className={picked[w.key] !== undefined ? "stroke-lamp" : "stroke-board-line"} />)}
         </svg>
         {rounds.map((r, c) => <p key={r} title={r} className="cond self-end text-xs font-semibold leading-tight text-board-muted" style={{ gridColumn: c + 1, gridRow: 1 }}>{rounds.length > 4 ? SHORT_ROUND[r] : r === "Final" ? <>National<br />Championship</> : r}</p>)}
         {games.map((g) => {
@@ -871,15 +873,20 @@ function Bracket({ games, picked, abbr, name, onPick }: {
           const a = known(g.a), b = known(g.b);
           return (
             <div key={g.index} className="flex flex-col justify-center" style={{ gridColumn: rounds.indexOf(g.round) + 1, gridRow: `${at.row + 2} / span ${at.span}` }}>
-              <div ref={(el) => { if (el) cells.current.set(g.index, el); else cells.current.delete(g.index); }} className="relative flex flex-col gap-1">
-                {slot(g, a, g.a, b)}
-                {slot(g, b, g.b, a)}
+              <div ref={(el) => { if (el) cells.current.set(g.index, el); else cells.current.delete(g.index); }} className="relative">
+                <div className="rounded-[8px] border border-board-line">
+                  {slot(g, a, g.a, b, true)}
+                  <div className="h-px bg-board-line" />
+                  {slot(g, b, g.b, a, false)}
+                </div>
                 {g === final && champion !== undefined && (
-                  <div key={champion} className="absolute inset-x-0 top-full mt-2.5 rounded-[7px] border border-lamp bg-board-deep px-1.5 py-2 text-center motion-safe:animate-rise">
-                    <p className="text-[11px] text-board-muted">Your champion</p>
-                    <p className="cond mt-0.5 flex text-[15px] font-bold leading-tight text-lamp">
-                      <FitName center logo={<TeamLogo id={champion} size="16px" />} name={name(champion)} abbr={abbr(champion)} />
+                  <div key={champion} className={`board-dots absolute inset-x-0 top-full flex flex-col items-center gap-1 rounded-[10px] px-1 py-3 text-center motion-safe:animate-rise md:px-2 ${g.result ? "mt-8" : "mt-[21px]"}`}>
+                    <TeamLogo id={champion} dark size="44px" />
+                    <p className="cond flex w-full text-[22px] font-extrabold uppercase leading-none text-board-bright md:text-[26px]">
+                      <FitName center name={name(champion)} abbr={abbr(champion)} />
                     </p>
+                    <p className="cond whitespace-nowrap text-xs font-semibold md:text-[13px] leading-tight text-lamp">Your champion</p>
+                    {seedOf.has(champion) && <p className="text-xs leading-tight text-board-muted">Seed {seedOf.get(champion)}</p>}
                   </div>
                 )}
               </div>
@@ -1078,61 +1085,60 @@ function TeamButton({ id, name, abbr, odds, home, on, lost, big, onClick }: { id
   );
 }
 
-/** Each conference's title race: the two likeliest, and its standings on a tap. */
-function Races({ conferences, name, paged, focus }: { conferences: LabConference[]; name: (id: number) => string; paged: Set<number>; focus: number | null }) {
+/** Each conference's title race: the best odds first, and one tap for everyone else. The rows never change, only add. */
+function Races({ conferences, name, abbr, paged, focus }: { conferences: LabConference[]; name: (id: number) => string; abbr: (id: number) => string; paged: Set<number>; focus: number | null }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const ranks = useContext(MarksContext);
   return (
     <>
       <PaneHeading id="races-h">Conference races</PaneHeading>
-      <p className="-mt-1 mb-3 text-[13px] text-ink-muted">{conferences.every((c) => c.titleGame) ? "Title-game odds" : conferences.some((c) => c.titleGame) ? "Title-game odds, or odds to win the league where there\u2019s no title game" : "Odds to win the league"}. Tap for standings.</p>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         {conferences.map((c) => {
           const isOpen = open.has(c.conference);
-          const odds = new Map(c.teams.map((t) => [t.teamId, t]));
-          const lead = c.teams.slice(0, 2);
-          // The pinned team and the picked title-game winner join the two leaders when they aren't already there.
-          const extra = [focus, c.picked].filter((id, k, all): id is number => id !== null && all.indexOf(id) === k && !lead.some((t) => t.teamId === id))
-            .flatMap((id) => odds.get(id) ?? []);
-          return (
-            <div key={c.conference} className="rounded-[10px] border border-board-line bg-board-deep text-board-text">
-              <button type="button" aria-expanded={isOpen} onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.conference)) n.delete(c.conference); else n.add(c.conference); return n; })}
-                className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-1 px-3 py-2 text-left">
-                <span className="col-span-2 flex items-center gap-2">
-                  <span className="cond text-[13px] font-semibold text-board-muted">{c.name}</span>
-                  <svg aria-hidden viewBox="0 0 12 12" className={`ml-auto h-3 w-3 text-board-muted transition-transform ${isOpen ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>
+          const race = labRace(c, focus);
+          const grid = `grid items-center gap-x-2 px-3 ${race.columns.length === 2 ? "grid-cols-[minmax(0,1fr)_1.75rem_3.5rem_2.75rem]" : "grid-cols-[minmax(0,1fr)_1.75rem_2.75rem]"}`;
+          const row = (r: (typeof race.rows)[number]) => {
+            const me = r.teamId === focus;
+            const out = r.odds.length === 1 && r.odds[0] === "Out";
+            const link = `flex min-w-0 flex-1 items-center gap-1.5 ${me ? "text-lamp" : out ? "text-board-muted" : "text-board-bright"}`;
+            const team = (
+              <>
+                <span className={`inline-flex shrink-0 ${out && !me ? "opacity-60" : ""}`}><TeamLogo id={r.teamId} /></span>
+                <FitName name={name(r.teamId)} abbr={abbr(r.teamId)} rank={ranks[r.teamId]} />
+              </>
+            );
+            return (
+              <div key={r.teamId} className={`${grid} min-h-9 border-t border-board-line ${me ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : ""}`}>
+                <span className="cond flex min-w-0 items-center gap-1 text-base font-bold">
+                  {paged.has(r.teamId) ? <Link href={`/team/${r.teamId}`} className={`${link} self-stretch py-1.5 hover:underline`}>{team}</Link> : <span className={link}>{team}</span>}
+                  {r.teamId === c.picked && <span className="shrink-0 text-[15px] text-lamp"><PickMark /></span>}
                 </span>
-                {[...lead, ...extra].map((t, k) => (
-                  <span key={t.teamId} className="contents">
-                    <span className={`cond flex min-w-0 items-center gap-1.5 truncate text-[17px] font-bold ${t.teamId === focus ? "text-lamp" : k === 0 ? "text-board-bright" : "text-board-text"}`}><TeamLogo id={t.teamId} /> <span className="truncate"><Rank id={t.teamId} />{name(t.teamId)}</span>
-                      {t.teamId === c.picked && <span className="shrink-0 text-[15px] text-lamp"><PickMark /></span>}</span>
-                    <Lit value={t.titleGameText} className={`text-right text-[17px] ${t.teamId === focus ? "text-lamp" : k === 0 ? "text-board-bright" : "text-board-text"}`} />
-                  </span>
+                <span className="plate text-right text-xs text-board-muted">{r.record}</span>
+                {/* "Out" alone sits in the last column. */}
+                {r.odds.map((text, k) => (
+                  <Lit key={k} value={text} className={`text-right text-sm ${r.odds.length < race.columns.length ? "col-start-[-2]" : ""} ${out ? "text-board-muted" : me ? "text-lamp" : k === race.columns.length - 1 ? "text-board-bright" : "text-board-muted"}`} />
                 ))}
-              </button>
-              {isOpen && (
-                <div className="border-t border-board-line px-3 pb-2.5 pt-1.5 text-sm motion-safe:animate-rise">
-                  {c.matchup && <p className="mb-1.5 text-[13px] text-board-muted">{c.matchup.text}</p>}
-                  <table className="w-full border-collapse">
-                    <thead><tr className="text-left text-[11px] text-board-muted"><th className="font-semibold">Team</th>{c.titleGame ? <><th className="text-right font-semibold">Title game</th><th className="text-right font-semibold">Wins it</th></> : <th className="text-right font-semibold">Wins it</th>}</tr></thead>
-                    <tbody>
-                      {c.standings.map((s) => {
-                        const t = odds.get(s.teamId);
-                        return (
-                          <tr key={s.teamId} className={`border-t border-board-line ${s.teamId === focus ? "text-lamp" : ""}`}>
-                            <td className="py-1">
-                              {paged.has(s.teamId) ? <Link href={`/team/${s.teamId}`} className="font-semibold text-board-bright hover:underline">{name(s.teamId)}</Link> : <span className="font-semibold text-board-bright">{name(s.teamId)}</span>}
-                              <i className="block text-xs not-italic text-board-muted">{s.text}</i>
-                            </td>
-                            {c.titleGame && <td className="text-right">{t ? t.titleGameText : "—"}</td>}
-                            <td className="text-right">{t ? t.championText : "—"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+              </div>
+            );
+          };
+          return (
+            <section key={c.conference} aria-label={`${c.name} race`} className="overflow-hidden rounded-[10px] border border-board-line bg-board-deep text-board-text">
+              <div className={`cond ${grid} min-h-9 text-xs font-semibold text-board-muted`}>
+                <h3 className="truncate text-[17px] font-bold text-board-bright">{c.name}</h3>
+                <span className="text-right">Conf.</span>
+                {race.columns.map((label) => <span key={label} className="whitespace-nowrap text-right">{label}</span>)}
+              </div>
+              {race.rows.filter((r) => isOpen || r.lead).map(row)}
+              {race.moreText && (
+                <button key="more" type="button" aria-expanded={isOpen} aria-label={`${c.name}: ${isOpen ? race.openText : race.moreText}`}
+                  onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.conference)) n.delete(c.conference); else n.add(c.conference); return n; })}
+                  className="cond flex min-h-11 w-full items-center gap-1.5 border-t border-board-line bg-btn px-3 text-left text-sm font-semibold text-board-muted hover:bg-btn-hover lg:min-h-9">
+                  {isOpen ? race.openText : race.moreText}
+                  <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${isOpen ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>
+                </button>
               )}
-            </div>
+              {isOpen && race.out.map(row)}
+            </section>
           );
         })}
       </div>
