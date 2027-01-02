@@ -42,7 +42,7 @@ export default function About() {
         <SiteBar current={null} teams="/" lab="/lab" through={through} asOf={asOf} find={find} />
       </header>
       <main className="mx-auto w-full max-w-xl px-4 pb-16 pt-8 md:pt-12">
-        <h1 className="cond text-4xl font-extrabold text-ink">How it works</h1>
+        <h1 className="cond text-4xl font-extrabold uppercase text-ink">How it works</h1>
         <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">
           Pick a college football team and see what has to happen for it to {words.goal}. Every team gets three answers: how likely it is, whether it&rsquo;s settled, and what has to happen.
         </p>

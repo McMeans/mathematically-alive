@@ -53,7 +53,7 @@ The vitals monitor (see `docs/style-guide.html`). A near-black header with a fai
 
 **The full design guide is [`docs/DESIGN.md`](docs/DESIGN.md)**: tokens, type scale, components, layout (phone, desktop, short desktop), motion, accessibility, do/don't, and known drift. Read it before building UI, and update it in the same change when the design moves. The summary:
 
-- Type: Sofia Sans Semi Condensed for lettering, mixed case (`font-display`, the `cond` class); DM Sans for reading (`font-sans`); JetBrains Mono for numbers (the `plate` class).
+- Type: Sofia Sans Semi Condensed for lettering, mixed case except page titles, the big team name and the bracket champion (`font-display`, the `cond` class); DM Sans for reading (`font-sans`); JetBrains Mono for numbers (the `plate` class).
 - Colors (Tailwind tokens in `src/app/globals.css`): the `board-*`, `btn`, `me`, `lamp`, `plate`, `root` and `drop` tokens are light on the page and set again inside `.board-dots` (the dark header), so one class reads right on both. Use `text-board-bright`, never `text-white`.
 - One meaning per color: emerald (`lamp`) is a pick, a lit Reset and your team; green (`root`) is only a gain in odds (the +N, ▲), red (`drop`) a loss. Color the change, not the percentage. Ranks, seeds, tags and cut lines stay neutral.
 - Team logos use `src/app/teamLogoSrc.ts` for CFBD defaults and reviewed alternatives on light cards, dark headers and emerald picks. `TeamLogo` in `src/app/explorer/Board.tsx`.

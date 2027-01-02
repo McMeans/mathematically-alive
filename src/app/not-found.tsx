@@ -24,7 +24,7 @@ export default function NotFound() {
       </header>
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
         <Logo size={64} color="var(--color-lamp)" pulse="var(--color-paper)" decorative />
-        <h1 className="cond text-3xl font-extrabold text-ink">No page here</h1>
+        <h1 className="cond text-3xl font-extrabold uppercase text-ink">No page here</h1>
         <p className="max-w-md text-sm text-ink-soft">
           That team or page isn&rsquo;t on Mathematically Alive. It covers FBS teams: the {list([...inConferenceOrder(SUPPORTED_CONFERENCES.map((conference) => ({ conference }))).map((c) => conferenceName(c.conference)), "independents"])}.
         </p>

@@ -10,7 +10,7 @@ import { conferenceName, conferenceShort, formatFine, raceWords, formatOdds, for
 import { announcedField, bracketGames, bracketRoundNames, findFormat, type BracketRound, type FieldSize } from "./playoff";
 import { INDEPENDENTS, teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, mix, mulberry32, neutralOdds } from "./sim";
-import { inEveryDraw, provenStatus, type ProvenStatus } from "./proof";
+import { inEveryDraw, provenOut, provenStatus, type ProvenStatus } from "./proof";
 import { pairKey } from "./steps";
 import { conferenceData, decidedTitleGame } from "./tiebreak";
 import { nationalView, type NationalView } from "./view";
@@ -18,6 +18,9 @@ import { nationalView, type NationalView } from "./view";
 // The proof budget for each race row the sample puts in every season: enough for a settled race, small enough that a
 // pick in the Lab stays quick.
 const RACE_PROOF_BUDGET = 20_000;
+// The same for each team no sampled season sends through: many teams mid-season, so smaller still. Past it a team that
+// is out stays listed at "<0.1%".
+const OUT_PROOF_BUDGET = 1_000;
 
 /** Every pick in the Lab. */
 export type LabLocks = {
@@ -119,6 +122,8 @@ export type LabConference = {
   picked: number | null;
   /** Members with any chance of playing in the title game, likeliest first. */
   teams: LabTitleTeam[];
+  /** Members proven unable to reach the title game (or first place) whatever happens in the games left. */
+  out: number[];
   /** Every member, best record with picks first (ties by fewer losses, then team id; not the tiebreak). */
   standings: LabStanding[];
   /** The title game once every game its rules count is final or picked; null before. */
@@ -210,6 +215,20 @@ function provenOnce(season: Season, conference: string, teamId: number, locks: R
   }
   return status;
 }
+const outs = new WeakMap<Season, Map<string, number[]>>();
+/** `provenOut` with the Lab's budget, kept like `provenOnce`: the estimate and the full run after a pick share it. */
+function outOnce(season: Season, conference: string, ids: number[], locks: Record<number, number>): number[] {
+  let cache = outs.get(season);
+  if (!cache) outs.set(season, (cache = new Map()));
+  const key = `${conference}|${ids.join(".")}|${Object.keys(locks).sort().map((id) => `${id}-${locks[Number(id)]}`).join(".")}`;
+  let out = cache.get(key);
+  if (!out) {
+    out = provenOut(season, conference, ids, locks, OUT_PROOF_BUDGET);
+    if (cache.size >= 1000) cache.clear();
+    cache.set(key, out);
+  }
+  return out;
+}
 /** Picks with every kind present, even when the caller passed one as undefined. */
 const filled = (l: Partial<LabLocks> | undefined): LabLocks => ({ games: l?.games ?? {}, titles: l?.titles ?? {}, bracket: l?.bracket ?? {} });
 
@@ -269,8 +288,14 @@ export function seasonLab(season: Season, opts: LabOptions): SeasonLab {
         };
       }),
     ...tables.get(conference)!,
+    out: [],
     final: null,
-  })).map((c) => ({ ...c, final: labFinal(c, season) }));
+  })).map((c) => {
+    // A team some sampled season sends through can't be out; only the others need the proof.
+    const sampled = new Set(c.teams.map((t) => t.teamId));
+    const out = outOnce(season, c.conference, c.standings.map((s) => s.teamId).filter((id) => !sampled.has(id)), locks.games);
+    return { ...c, out, final: labFinal(c, season) };
+  });
   const listed = national.teams.slice(0, opts.top ?? 25);
   const ranking = listed.map((t, k) => ({
     rank: k + 1, teamId: t.teamId, meanRank: t.meanRank,
@@ -671,6 +696,67 @@ function standingsWithPicks(
   const vs = `${names.get(decided.teams[0])} vs. ${names.get(decided.teams[1])}`;
   const text = exact ? `${vs}, ${how}.` : luck;
   return { standings, matchup: { teams: decided.teams, exact, steps: decided.steps, text } };
+}
+
+export type LabRaceRow = {
+  teamId: number;
+  /** Conference record: "6-2". */
+  record: string;
+  /** One text per `LabRaceTable.columns`, or just ["Out"]. */
+  odds: string[];
+  /** Shown before the table is opened: the four best odds, the pinned team and the picked title-game winner. */
+  lead: boolean;
+};
+
+export type LabRaceTable = {
+  /** ["Title game", "Wins it"], or ["Wins it"] where first place wins the league. */
+  columns: string[];
+  /** Every team not proven out, best odds to win it first, then the pinned team if it is out. */
+  rows: LabRaceRow[];
+  /** The other teams proven out, best record first: folded away. */
+  out: LabRaceRow[];
+  /**
+   * The control that opens the table, naming what it adds: "3 more alive, 8 out", "14 out", "2 more alive", or
+   * "13 more out" when a pinned team already out is showing. Null with nothing to add.
+   */
+  moreText: string | null;
+  /** The same control once open, heading the teams out ("14 out"), or "Show fewer" with none. */
+  openText: string;
+};
+
+/** How many teams a race shows before it is opened. */
+const RACE_LEAD = 4;
+
+/** A conference's race as a table: who can still win it, with the pinned team kept in view. */
+export function labRace(c: LabConference, pinned: number | null = null): LabRaceTable {
+  const odds = new Map(c.teams.map((t) => [t.teamId, t]));
+  const standing = new Map(c.standings.map((s) => [s.teamId, s]));
+  const gone = new Set(c.out);
+  const row = (teamId: number, lead: boolean): LabRaceRow => {
+    const s = standing.get(teamId)!, t = odds.get(teamId);
+    // Alive but in none of the sampled seasons: never a flat 0%.
+    const none = formatSideOdds(0, "alive");
+    const game = t?.titleGameText ?? none;
+    return { teamId, record: `${s.wins}-${s.losses}`, odds: gone.has(teamId) ? ["Out"] : c.titleGame ? [game, t?.championText ?? none] : [game], lead };
+  };
+  // Best odds to win it first, so the column that answers the question reads in order.
+  const best = [...c.teams].sort((a, b) => b.champion - a.champion || b.titleGame - a.titleGame || a.teamId - b.teamId);
+  const alive = [...best.map((t) => t.teamId), ...c.standings.map((s) => s.teamId).filter((id) => !odds.has(id) && !gone.has(id))];
+  const held = pinned !== null && gone.has(pinned) ? pinned : null;
+  const folded = c.standings.map((s) => s.teamId).filter((id) => gone.has(id) && id !== held);
+  const rows = [
+    ...alive.map((id, k) => row(id, k < RACE_LEAD || id === pinned || id === c.picked)),
+    ...(held === null ? [] : [row(held, true)]),
+  ];
+  const hidden = rows.filter((r) => !r.lead).length;
+  const outText = folded.length === 0 ? null : `${folded.length} ${held === null ? "" : "more "}out`;
+  return {
+    columns: c.titleGame ? ["Title game", "Wins it"] : ["Wins it"],
+    rows,
+    out: folded.map((id) => row(id, false)),
+    moreText: [hidden > 0 ? `${hidden} more alive` : null, outText].filter((x) => x !== null).join(", ") || null,
+    openText: outText ?? "Show fewer",
+  };
 }
 
 /** One team's odds in a Lab run, for following a pinned team. Null odds: not simulated (no playoff, or no title race). */
