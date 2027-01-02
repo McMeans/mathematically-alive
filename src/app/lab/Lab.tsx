@@ -1,6 +1,7 @@
 "use client";
 // The Season Lab, design B: the stadium board. Header with what the last pick changed; the playoff field, the games
 // left and the conference races side by side (tabs on phones); a pinned team followed as you pick.
+import { FoldBar } from "@/app/FoldBar";
 import { FitName } from "@/app/FitName";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -724,27 +725,15 @@ function Field({ view, ranks, fieldView, name, abbr, focus, focusOdds }: {
               </div>
             )}
             {view.liveAll.length > view.live.length && (
-              <RankToggle id="rank-toggle" open={all} label={all ? `${view.topLabel} ▴` : `${view.allLabel} ▾`} onClick={() => setAll(!all)} />
+              <FoldBar id="rank-toggle" open={all} label={all ? view.topLabel : view.allLabel} onClick={() => setAll(!all)} />
             )}
             {all && view.liveAll.slice(view.live.length).map((r) => row(r))}
-            {all && <RankToggle open label={`${view.topLabel} ▴`} name={view.backLabel} onClick={foldBack} />}
+            {all && <FoldBar open label={view.topLabel} name={view.backLabel} onClick={foldBack} />}
           </div>
         </div>
       )}
       {!p && <p className="text-sm text-ink-muted">This season&rsquo;s playoff isn&rsquo;t simulated.</p>}
     </>
-  );
-}
-
-/** A dashed line with a centred control that opens or folds the whole ranking. */
-function RankToggle({ id, open, label, name, onClick }: { id?: string; open: boolean; label: string; name?: string; onClick: () => void }) {
-  return (
-    <button id={id} type="button" aria-expanded={open} aria-label={name} onClick={onClick}
-      className="cond group mx-3.5 mb-1 mt-1.5 flex min-h-11 w-[calc(100%-1.75rem)] items-center gap-2 lg:min-h-0 text-[13px] font-semibold text-board-bright">
-      <span className="flex-1 border-t border-dashed border-board-line" />
-      <span className="underline decoration-board-muted underline-offset-2 group-hover:decoration-board-bright">{label}</span>
-      <span className="flex-1 border-t border-dashed border-board-line" />
-    </button>
   );
 }
 
@@ -1092,50 +1081,45 @@ function Races({ conferences, name, abbr, paged, focus }: { conferences: LabConf
   return (
     <>
       <PaneHeading id="races-h">Conference races</PaneHeading>
+      <p className="mb-3 text-[13px] text-ink-muted">Records are conference games.</p>
       <div className="flex flex-col gap-2.5">
         {conferences.map((c) => {
           const isOpen = open.has(c.conference);
           const race = labRace(c, focus);
-          const grid = `grid items-center gap-x-2 px-3 ${race.columns.length === 2 ? "grid-cols-[minmax(0,1fr)_1.75rem_3.5rem_2.75rem]" : "grid-cols-[minmax(0,1fr)_1.75rem_2.75rem]"}`;
+          const grid = `grid gap-x-2.5 px-3.5 ${race.columns.length === 2 ? "grid-cols-[minmax(0,1fr)_3.5rem_2.875rem]" : "grid-cols-[minmax(0,1fr)_2.875rem]"}`;
           const row = (r: (typeof race.rows)[number]) => {
             const me = r.teamId === focus;
             const out = r.odds.length === 1 && r.odds[0] === "Out";
             const link = `flex min-w-0 flex-1 items-center gap-1.5 ${me ? "text-lamp" : out ? "text-board-muted" : "text-board-bright"}`;
             const team = (
               <>
-                <span className={`inline-flex shrink-0 ${out && !me ? "opacity-60" : ""}`}><TeamLogo id={r.teamId} /></span>
-                <FitName name={name(r.teamId)} abbr={abbr(r.teamId)} rank={ranks[r.teamId]} />
+                <span className={`inline-flex shrink-0 ${out && !me ? "opacity-60" : ""}`}><TeamLogo id={r.teamId} dark={false} size="18px" /></span>
+                <FitName name={name(r.teamId)} abbr={abbr(r.teamId)} rank={ranks[r.teamId]} record={r.record} />
               </>
             );
             return (
-              <div key={r.teamId} className={`${grid} min-h-9 border-t border-board-line ${me ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : ""}`}>
-                <span className="cond flex min-w-0 items-center gap-1 text-base font-bold">
-                  {paged.has(r.teamId) ? <Link href={`/team/${r.teamId}`} className={`${link} self-stretch py-1.5 hover:underline`}>{team}</Link> : <span className={link}>{team}</span>}
+              <div key={r.teamId} className={`${grid} min-h-[34px] items-center ${me ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : ""}`}>
+                <span className="cond flex min-w-0 items-center gap-1 text-[17px] font-bold">
+                  {paged.has(r.teamId) ? <Link href={`/team/${r.teamId}`} className={`${link} py-1 hover:underline`}>{team}</Link> : <span className={link}>{team}</span>}
                   {r.teamId === c.picked && <span className="shrink-0 text-[15px] text-lamp"><PickMark /></span>}
                 </span>
-                <span className="plate text-right text-xs text-board-muted">{r.record}</span>
                 {/* "Out" alone sits in the last column. */}
                 {r.odds.map((text, k) => (
-                  <Lit key={k} value={text} className={`text-right text-sm ${r.odds.length < race.columns.length ? "col-start-[-2]" : ""} ${out ? "text-board-muted" : me ? "text-lamp" : k === race.columns.length - 1 ? "text-board-bright" : "text-board-muted"}`} />
+                  <Lit key={k} value={text} className={`text-right text-[15px] ${r.odds.length < race.columns.length ? "col-start-[-2]" : ""} ${out ? "text-board-muted" : me ? "text-lamp" : k === race.columns.length - 1 ? "text-board-bright" : "text-board-muted"}`} />
                 ))}
               </div>
             );
           };
           return (
-            <section key={c.conference} aria-label={`${c.name} race`} className="overflow-hidden rounded-[10px] border border-board-line bg-board-deep text-board-text">
-              <div className={`cond ${grid} min-h-9 text-xs font-semibold text-board-muted`}>
-                <h3 className="truncate text-[17px] font-bold text-board-bright">{c.name}</h3>
-                <span className="text-right">Conf.</span>
+            <section key={c.conference} aria-label={`${c.name} race`} className="rounded-[10px] border border-board-line bg-board-deep py-1.5 text-board-text">
+              <div className={`cond ${grid} items-baseline py-1 text-[13px] font-semibold text-board-muted`}>
+                <h3 className="truncate text-[17px] font-extrabold text-board-bright">{c.name}</h3>
                 {race.columns.map((label) => <span key={label} className="whitespace-nowrap text-right">{label}</span>)}
               </div>
               {race.rows.filter((r) => isOpen || r.lead).map(row)}
               {race.moreText && (
-                <button key="more" type="button" aria-expanded={isOpen} aria-label={`${c.name}: ${isOpen ? race.openText : race.moreText}`}
-                  onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.conference)) n.delete(c.conference); else n.add(c.conference); return n; })}
-                  className="cond flex min-h-11 w-full items-center gap-1.5 border-t border-board-line bg-btn px-3 text-left text-sm font-semibold text-board-muted hover:bg-btn-hover lg:min-h-9">
-                  {isOpen ? race.openText : race.moreText}
-                  <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${isOpen ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="square" /></svg>
-                </button>
+                <FoldBar key="more" open={isOpen} label={isOpen ? race.openText : race.moreText} name={`${c.name}: ${isOpen ? race.openText : race.moreText}`}
+                  onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.conference)) n.delete(c.conference); else n.add(c.conference); return n; })} />
               )}
               {isOpen && race.out.map(row)}
             </section>

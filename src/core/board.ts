@@ -124,7 +124,7 @@ export type RaceRow = {
   team: string;
   /** Its seed in the projected field; null when it's out. */
   seed: number | null;
-  /** Its projected final rank, 1 is best: where the committee stand-in ranks it after championship week, over the simulated seasons. */
+  /** Its place in the current ranking moved by the picks, 1 is best (`projectedField`): what orders the teams out. Not shown. */
   projected: number;
   /**
    * The automatic bid it holds in the projected field: its conference ("ACC", "B1G", "SEC", "B12") for a power
@@ -133,7 +133,7 @@ export type RaceRow = {
   tag: string | null;
   /** In the field on an automatic bid, seeded below the last at-large team. */
   under: boolean;
-  /** Its chance to make the field, and for display ("63%"). */
+  /** Its chance to make the field, and for display ("63%"; "In" or "Out" once the committee has announced the field). */
   field: number;
   text: string;
   /** The page's team. */
@@ -169,11 +169,28 @@ export type PlayoffRace = {
   /** The heading over `items` when `g6` is shown ("At-large line"); null otherwise. */
   title: string | null;
   items: RaceItem[];
-  /** "Projected seeds and final ranking". */
+  /** What the numbers are, with no picks: "Seeds if the season ended today. # is the current ranking." */
   note: string;
-  /** Column headings: ["Seed", "Team", "Proj.", "Field"]. */
-  columns: string[];
+  /** Headings over the seeds and the odds: ["Seed", "Playoff"]. */
+  columns: [string, string];
+  /** The whole field's team ids, seed 1 first: what `raceMoves` compares. */
+  seeds: number[];
 };
+
+/**
+ * What the picks did to the seeds on the race card: `before` is the same page's race with no picks. `moves` has a text
+ * for each team in the field whose seed changed: "▲2" (toward seed 1), "▼1", or "New" for a team that wasn't in it.
+ */
+export function raceMoves(race: PlayoffRace, before: PlayoffRace): { note: string; moves: Record<number, string> } {
+  const was = new Map(before.seeds.map((id, k) => [id, k]));
+  const moves: Record<number, string> = {};
+  race.seeds.forEach((id, k) => {
+    const old = was.get(id);
+    if (old === undefined) moves[id] = "New";
+    else if (old !== k) moves[id] = old > k ? `▲${old - k}` : `▼${k - old}`;
+  });
+  return { note: Object.keys(moves).length > 0 ? "With your picks. ▲▼ is the change in seed." : "With your picks. No seed has changed.", moves };
+}
 
 /** Each side's chance to win one of the team's own games left. */
 export type OwnChance = {
@@ -611,7 +628,7 @@ function playoffRace(season: Season, national: NationalResult, teamId: number, l
     const p = odds.get(id) ?? 0;
     return {
       kind: "team", teamId: id, team: name(id), seed, projected: projected.get(id)!, tag: tags.get(id) ?? null,
-      under: seed !== null && tags.has(id) && projected.get(id)! > lastRank, field: p, text: formatSideOdds(p, "alive"), me: id === teamId,
+      under: seed !== null && tags.has(id) && projected.get(id)! > lastRank, field: p, text: national.announced ? (seed === null ? "Out" : "In") : formatSideOdds(p, "alive"), me: id === teamId,
     };
   };
   // Every team in card order: the field by seed, then the teams out by projected rank. `above`: rows above the cut.
@@ -644,7 +661,10 @@ function playoffRace(season: Season, national: NationalResult, teamId: number, l
     items.push(rows[k]);
     prev = k;
   }
-  const race = { g6: null, title: null, items, note: "Projected seeds and final ranking", columns: ["Seed", "Team", "Proj.", "Field"] };
+  const race: PlayoffRace = {
+    g6: null, title: null, items, seeds: field, columns: ["Seed", "Playoff"],
+    note: national.announced ? "The announced seeds. # is the current ranking." : "Seeds if the season ended today. # is the current ranking.",
+  };
   if (format.autoBids !== "power4G6" || !groupOfSix(teamId)) return race;
   // A Group of Six page: its race is for the bid. The first few Group of Six teams, then the page's team if further down.
   const g6s = order.filter(groupOfSix);

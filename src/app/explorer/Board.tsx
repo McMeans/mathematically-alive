@@ -3,11 +3,12 @@
 // the likeliest matchup), help from elsewhere, and the rail's races. Every number and line comes from `@/core`.
 import { teamLogoSrc } from "@/app/teamLogoSrc";
 import { FitName } from "@/app/FitName";
+import { FOOT_BAR, FoldBar } from "@/app/FoldBar";
 import Link from "next/link";
 import { Lit } from "@/app/Lit";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import {
-  formatSideOdds, formatTitleOdds, winsLabel,
+  formatSideOdds, formatTitleOdds, raceMoves, teamRace, winsLabel,
   type BestShot, type HelpGroup, type IndependentGame, type PlayoffRace, type RaceItem, type SeasonWeek, type TeamBoard, type TeamOutlook,
 } from "@/core";
 import type { Locks, RailPick } from "./Explorer";
@@ -29,13 +30,13 @@ export const RanksContext = createContext<Record<number, string>>({});
 export const AbbreviationsContext = createContext<Record<number, string>>({});
 
 /** Race rows reserve the rank and logo before measuring the remaining name space. */
-export function TeamName({ id, name, dark = false, abbreviate = false }: { id: number; name: string; dark?: boolean; abbreviate?: boolean }) {
+export function TeamName({ id, name, dark = false, abbreviate = false, record }: { id: number; name: string; dark?: boolean; abbreviate?: boolean; record?: string }) {
   const rank = useContext(RanksContext)[id];
   const abbr = useContext(AbbreviationsContext)[id];
   return (
-    <span className={`inline-flex min-w-0 items-center gap-1 align-bottom ${abbreviate ? "flex-1" : ""}`}>
-      <TeamLogo id={id} dark={dark} />
-      {abbreviate ? <FitName name={name} abbr={abbr} rank={rank} /> : (
+    <span className={`inline-flex min-w-0 items-center align-bottom ${abbreviate ? "flex-1 gap-1.5" : "gap-1"}`}>
+      <TeamLogo id={id} dark={dark} size={abbreviate ? "18px" : undefined} />
+      {abbreviate ? <FitName name={name} abbr={abbr} rank={rank} record={record} /> : (
         <span className="min-w-0 truncate">{rank && <span className="mr-1 text-[0.74em] font-bold opacity-80">{rank}</span>}{name}</span>
       )}
     </span>
@@ -310,48 +311,41 @@ function RailHeading({ children, sub }: { children: ReactNode; sub?: string }) {
   );
 }
 
-/** One row on a rail board; the page's team is the only one lit. */
-function BoardRow({ lead, name, record, odds, me }: { lead?: ReactNode; name: ReactNode; record: string; odds: string; me: boolean }) {
-  return (
-    <div className={`cond grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2.5 px-3 py-1 text-[17px] font-bold ${me ? "bg-me text-board-bright shadow-[inset_3px_0_0_var(--color-lamp)]" : "text-board-muted"}`}>
-      <span className="@container flex min-w-0 items-center gap-1.5">{lead}{name}</span>
-      <span className="text-[15px]">{record}</span>
-      <span className={`plate min-w-[2.2em] text-right text-[19px] ${me ? "text-lamp" : ""}`}>{odds}</span>
-    </div>
-  );
-}
-
 /**
  * The playoff race: the projected field around the page's team. Seed on the left (with its automatic bid under it),
- * the projected final rank beside the name, the teams out dimmed under "Next in line". A Group of Six page leads with
+ * the current rank before the name, the playoff odds on the right, the teams out dimmed under "Next in line". `before`:
+ * the race with no picks, once there are picks, so each seed they moved shows how far. A Group of Six page leads with
  * its race for the Group of Six bid, then the at-large line.
  */
-export function PlayoffRaceCard({ race, lab }: { race: PlayoffRace; lab: string }) {
+export function PlayoffRaceCard({ race, before, lab }: { race: PlayoffRace; before: PlayoffRace | null; lab: string }) {
+  const moved = before && raceMoves(race, before);
   const blocks = [...(race.g6 ? [race.g6] : []), { title: race.title, items: race.items }];
   return (
     <section className="mb-7">
-      <RailHeading sub={race.note}>Playoff race</RailHeading>
+      <RailHeading sub={moved?.note ?? race.note}>Playoff race</RailHeading>
       <div className="flex flex-col gap-2">
-        {blocks.map((b, k) => <RaceBlock key={k} title={b.title} items={b.items} columns={race.columns} />)}
+        {blocks.map((b, k) => <RaceBlock key={k} title={b.title} items={b.items} columns={race.columns} moves={moved?.moves ?? null} lab={k === blocks.length - 1 ? lab : undefined} />)}
       </div>
-      <Link href={lab} className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-ink underline underline-offset-[3px] lg:mt-2 lg:min-h-0">The whole field in the Lab →</Link>
     </section>
   );
 }
 
-/** One board of the race card: an optional title, the column headings, then its rows and lines. */
-function RaceBlock({ title, items, columns }: { title: string | null; items: RaceItem[]; columns: string[] }) {
-  const cols = "grid grid-cols-[1.6rem_minmax(0,1fr)_1.7rem_3.5rem] items-center gap-1.5 px-3";
+/** One board of the race card: an optional title, the column headings, its rows and lines, then a link to the Lab on the last. */
+function RaceBlock({ title, items, columns, moves: all, lab }: { title: string | null; items: RaceItem[]; columns: [string, string]; /** Each moved seed's change, with picks made. */ moves: Record<number, string> | null; lab?: string }) {
+  // The column takes room from the names, so a block none of whose seeds moved goes without it.
+  const moves = all && items.some((x) => x.kind === "team" && all[x.teamId]) ? all : null;
+  const cols = `grid ${moves ? "grid-cols-[1.6rem_minmax(0,1fr)_1.6rem_2.875rem]" : "grid-cols-[1.6rem_minmax(0,1fr)_2.875rem]"} items-center gap-2 pl-2.5 pr-3.5`;
   const line = (label: string, cut: boolean) => (
-    <div className={`relative mx-3 my-1.5 border-t border-dashed ${cut ? "border-board-muted" : "border-board-line"}`}>
+    <div className={`relative mx-3.5 my-2.5 border-t border-dashed ${cut ? "border-board-muted" : "border-board-line"}`}>
       <span className={`cond absolute -top-[9px] right-0 bg-board-deep pl-1.5 text-xs font-semibold ${cut ? "text-board-text" : "text-board-muted"}`}>{label}</span>
     </div>
   );
   return (
-    <div className="rounded-[10px] bg-board-deep py-1.5">
-      {title && <h3 className="cond px-3 pb-0.5 pt-1 text-[13px] font-extrabold text-board-bright">{title}</h3>}
-      <div aria-hidden className={`${cols} cond mb-0.5 border-b border-board-line pb-1.5 pt-1 text-[11px] font-bold text-board-muted`}>
-        {columns.map((c, k) => <span key={c} className={k === 2 ? "text-center" : k === 3 ? "text-right" : ""}>{c}</span>)}
+    <div className="rounded-[10px] border border-board-line bg-board-deep py-1.5">
+      {title && <h3 className="cond px-3.5 pb-0.5 pt-1 text-[13px] font-extrabold text-board-bright">{title}</h3>}
+      <div aria-hidden className={`${cols} cond py-1 text-[13px] font-semibold text-board-muted`}>
+        <span>{columns[0]}</span>
+        <span className={`flex justify-end whitespace-nowrap ${moves ? "col-span-3" : "col-span-2"}`}>{columns[1]}</span>
       </div>
       {items.map((x, k) => {
         if (x.kind === "bye" || x.kind === "bid") return <div key={k}>{line(x.label, false)}</div>;
@@ -362,36 +356,44 @@ function RaceBlock({ title, items, columns }: { title: string | null; items: Rac
         const edge = x.me ? "bg-me shadow-[inset_3px_0_0_var(--color-lamp)]" : x.under ? "bg-btn shadow-[inset_3px_0_0_var(--color-board-line)]" : "";
         const tone = x.me ? "text-lamp" : out ? "text-board-muted" : "text-board-bright";
         return (
-          <div key={`team-${x.teamId}`} className={`${cols} cond min-h-9 py-1 font-bold ${edge}`}>
-            <span className="flex flex-col gap-0.5 text-sm leading-none text-board-muted">
-              {x.seed}
-              {x.tag && <span title="Automatic bid" className="text-[9.5px] text-board-text">{x.tag}</span>}
+          <div key={`team-${x.teamId}`} className={`${cols} cond min-h-[34px] font-bold ${edge}`}>
+            <span className="flex flex-col items-end gap-px leading-none">
+              <span className={`plate ${x.tag ? "text-[15px]" : "text-[17px]"} ${x.me ? "text-lamp" : "text-board-text"}`}>{x.seed}</span>
+              {x.tag && <span title="Automatic bid" className="text-[9.5px] text-board-muted">{x.tag}</span>}
             </span>
-            <span className={`@container flex min-w-0 text-base ${tone}`}><TeamName id={x.teamId} name={x.team} abbreviate /></span>
-            <span className="text-center text-[15px] text-board-muted">{x.projected}</span>
-            <span className={`plate text-right text-lg ${tone}`}>{x.text}</span>
+            <span className={`@container flex min-w-0 text-[17px] ${tone}`}><TeamName id={x.teamId} name={x.team} abbreviate /></span>
+            {moves && <span className={`plate text-right text-xs ${moves[x.teamId]?.startsWith("▼") ? "text-drop" : "text-root"}`}>{moves[x.teamId]}</span>}
+            <span className={`plate text-right text-[15px] ${tone}`}>{x.text}</span>
           </div>
         );
       })}
+      {lab && <Link href={lab} className={FOOT_BAR}>Whole field in the Lab<span aria-hidden>→</span></Link>}
     </div>
   );
 }
 
-/** The conference title race: title-game odds, the five likeliest and the team. */
+/** The conference title race, folded like the Lab's: who is alive and the page's team, and one tap for the rest. */
 export function ConferenceRace({ outlook, names, teamId, label, sub, titleGame = true }: { outlook: TeamOutlook[]; names: Record<number, string>; teamId: number; label: string; sub: string; /** False where first place wins the league: a clinched team reads "Won". */ titleGame?: boolean }) {
-  const key = (o: TeamOutlook) => (o.status === "clinched" ? 2 : o.status === "eliminated" ? -1 : o.titleGame);
-  const race = [...outlook].sort((a, b) => key(b) - key(a) || names[a.teamId].localeCompare(names[b.teamId]));
-  const top = race.slice(0, 5);
-  const me = race.find((o) => o.teamId === teamId)!;
-  const rows = top.includes(me) ? top : [...top, me];
+  const [open, setOpen] = useState(false);
+  const race = teamRace(outlook, teamId, titleGame);
+  const row = (r: (typeof race.rows)[number]) => {
+    const me = r.teamId === teamId, out = r.odds[0] === "Out";
+    return (
+      <div key={r.teamId} className={`cond grid min-h-[34px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 px-3.5 text-[17px] font-bold ${me ? "bg-me text-lamp shadow-[inset_3px_0_0_var(--color-lamp)]" : out ? "text-board-muted [&_img]:opacity-60" : "text-board-bright"}`}>
+        <span className="flex min-w-0"><TeamName id={r.teamId} name={names[r.teamId]} record={r.record} abbreviate /></span>
+        <span className={`plate text-right text-[15px] ${out ? "text-board-muted" : ""}`}>{r.odds[0]}</span>
+      </div>
+    );
+  };
   return (
     <section className="mb-7">
       <RailHeading sub={sub}>{label}</RailHeading>
-      <div className="rounded-[10px] bg-board-deep py-1.5">
-        {rows.map((o) => (
-          <BoardRow key={o.teamId} name={<TeamName id={o.teamId} name={names[o.teamId]} abbreviate />} record={`${o.record.conferenceWins}-${o.record.conferenceLosses}`}
-            odds={formatTitleOdds(o.titleGame, o.status, titleGame)} me={o.teamId === teamId} />
-        ))}
+      <div className="rounded-[10px] border border-board-line bg-board-deep py-1.5">
+        {race.rows.filter((r) => open || r.lead).map(row)}
+        {/* Nothing to open: the page's team stays here, as no list below has it. */}
+        {race.held && (!open || !race.moreText) && row(race.held)}
+        {race.moreText && <FoldBar open={open} label={open ? race.openText : race.moreText} name={`${label}: ${open ? race.openText : race.moreText}`} onClick={() => setOpen(!open)} />}
+        {open && race.out.map(row)}
       </div>
     </section>
   );

@@ -6,7 +6,8 @@ import { projectedField } from "./projected";
 import { simulateNational, titleRace, type NationalResult } from "./national";
 import { COMMITTEE_WEIGHTS as W } from "./committee-weights";
 import { playsTitleGame, powerConferences } from "./committee";
-import { conferenceName, conferenceShort, formatFine, raceWords, formatOdds, formatSideOdds, shownChange } from "./paths";
+import { conferenceName, conferenceShort, formatFine, raceWords, formatOdds, formatSideOdds, formatTitleOdds, shownChange } from "./paths";
+import type { TeamOutlook } from "./outlook";
 import { announcedField, bracketGames, bracketRoundNames, findFormat, type BracketRound, type FieldSize } from "./playoff";
 import { INDEPENDENTS, teamRecord, type Game, type Season } from "./season";
 import { gameWinProbability, mix, mulberry32, neutralOdds } from "./sim";
@@ -749,13 +750,58 @@ export function labRace(c: LabConference, pinned: number | null = null): LabRace
     ...(held === null ? [] : [row(held, true)]),
   ];
   const hidden = rows.filter((r) => !r.lead).length;
-  const outText = folded.length === 0 ? null : `${folded.length} ${held === null ? "" : "more "}out`;
   return {
     columns: c.titleGame ? ["Title game", "Wins it"] : ["Wins it"],
     rows,
     out: folded.map((id) => row(id, false)),
+    ...foldTexts(hidden, folded.length, held !== null),
+  };
+}
+
+/** What a race's fold control says closed and open: `hidden` teams alive, `out` teams out, `held` if one already shows. */
+function foldTexts(hidden: number, out: number, held: boolean): Pick<LabRaceTable, "moreText" | "openText"> {
+  const outText = out === 0 ? null : `${out} ${held ? "more " : ""}out`;
+  return {
     moreText: [hidden > 0 ? `${hidden} more alive` : null, outText].filter((x) => x !== null).join(", ") || null,
     openText: outText ?? "Show fewer",
+  };
+}
+
+/** A team page's conference race. `held` is the page's team when it is out, for the folded table only. */
+export type TeamRace = {
+  /** Every team not proven out: the teams sure of it, then the best odds. */
+  rows: LabRaceRow[];
+  /** The page's team if it is out, shown under the rows until the table is opened; then it has its own place in `out`. */
+  held: LabRaceRow | null;
+  /** Every team proven out, the page's team included, best conference record first. */
+  out: LabRaceRow[];
+  /** As `LabRaceTable.moreText`: "16 more out" when `held` is one of them. */
+  moreText: string | null;
+  /** As `LabRaceTable.openText`, counting every team out, as all of them are then listed under it: "17 out". */
+  openText: string;
+};
+
+/**
+ * A team page's conference race, folded as the Lab's is. Once open, the page's team moves to its place among the teams
+ * out, so it never reads as next best. `titleGame`: false where first place wins the league, so a team sure of it reads "Won".
+ */
+export function teamRace(outlook: TeamOutlook[], teamId: number, titleGame = true): TeamRace {
+  const pct = (o: TeamOutlook) => o.record.conferenceWins / Math.max(1, o.record.conferenceWins + o.record.conferenceLosses);
+  const row = (o: TeamOutlook, lead: boolean): LabRaceRow => ({
+    teamId: o.teamId, record: `${o.record.conferenceWins}-${o.record.conferenceLosses}`, odds: [formatTitleOdds(o.titleGame, o.status, titleGame)], lead,
+  });
+  const sure = (o: TeamOutlook) => (o.status === "clinched" ? 1 : 0);
+  const alive = outlook.filter((o) => o.status !== "eliminated").sort((a, b) => sure(b) - sure(a) || b.titleGame - a.titleGame || pct(b) - pct(a) || a.teamId - b.teamId);
+  const gone = outlook.filter((o) => o.status === "eliminated").sort((a, b) => pct(b) - pct(a) || b.record.conferenceWins - a.record.conferenceWins || a.teamId - b.teamId);
+  const held = gone.find((o) => o.teamId === teamId);
+  const rows = alive.map((o, k) => row(o, k < RACE_LEAD || o.teamId === teamId));
+  const hidden = rows.filter((r) => !r.lead).length;
+  return {
+    rows,
+    held: held ? row(held, true) : null,
+    out: gone.map((o) => row(o, false)),
+    moreText: foldTexts(hidden, gone.length - (held ? 1 : 0), held !== undefined).moreText,
+    openText: foldTexts(hidden, gone.length, false).openText,
   };
 }
 
