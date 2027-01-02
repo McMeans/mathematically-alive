@@ -254,9 +254,11 @@ Tags on a row:
   then the at-large field, each block with its own title.
 - `ConferenceRace`: the five likeliest plus the page's team, record and title-game odds; the page's team is the only
   one lit (`BoardRow`).
-- Lab `Races`: one table per conference (`labRace`), the conference name and column labels on its first line, then a
-  36px line per team: logo, rank and name (`FitName`), conference record, odds. Before a tap: the four best odds, plus
-  the pinned team (lit, even when out; its "Out" stays neutral) and the picked winner. One `btn` bar names what the tap
+- Lab `Races`: one table per conference (`labRace`), the conference name and column labels on its first line, then
+  rows styled like the CFP seeds (34px, no lines between, 17px names, 15px odds): logo, rank, name and conference
+  record (`FitName`), odds. No place number: it would read as the standings. The line under the pane's title says
+  records are conference games, since the seeds show overall ones. Before a tap: the four best odds, plus
+  the pinned team (lit, even when out; its "Out" stays neutral) and the picked winner. A `RankToggle` bar names what the tap
   adds ("3 more alive, 8 out"); open, it heads the teams proven out. Rows look the same in both states: a tap only adds.
 
 ### Best shot
@@ -379,9 +381,10 @@ The iPhone icon (`src/app/apple-icon.tsx`) is the mint ball with a near-black pu
   in `lamp`, then "Seed 1" in `board-muted`.
 - The Lab's seeds and top 25 show each team's record (picks counted, a picked title game too) small in `board-muted`
   after the name. Rank tags are the current ranking only; the Lab shows no projected-seed tags beside names.
-- The Lab's top 25 opens to every FBS team with a `RankToggle` under #25: a dashed `board-line` rule with a centred
-  `board-bright` underlined label (`cond`, 13px), "All 138 (projection) ▾" closed and "Top 25 ▴" open (labels from the core's
-  `allLabel`/`topLabel`). "Projection" flags that places past 25 come from our committee stand-in. Open, a second
+- The Lab's top 25 opens to every FBS team with a `RankToggle` under #25, the same bar the races use: full width,
+  `btn` fill, `board-line` edges, a 15px `cond` label in `board-muted` on the left and a chevron on the right that turns
+  when open; 44px on phones, 36px on desktop. It closes the card when it comes last. "All 138 (projection)" closed and
+  "Top 25" open (labels from the core's `allLabel`/`topLabel`). "Projection" flags that places past 25 come from our committee stand-in. Open, a second
   toggle ends the list (named `backLabel`, "Back to top 25", for screen readers); it folds the list, focuses the
   first toggle and scrolls it into view. Both carry `aria-expanded`. The "Unranked" tag shows only inside the top 25. A pinned team ranked below the folded list shows under #25 behind a dashed rule with its place and a "Pinned" tag, as the seeds view shows it under the bubble; opening the whole ranking drops that row.
 
