@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { INDEPENDENTS, committeeRanks, explore, exploreIndependent, formatSideOdds, oneIn, seasonFromCfbd, type CfbdSnapshot, type PlayoffRace, type RaceItem, type RaceRow, type Season } from "@/core";
+import { INDEPENDENTS, committeeRanks, explore, exploreIndependent, formatSideOdds, oneIn, raceMoves, seasonFromCfbd, type CfbdSnapshot, type PlayoffRace, type RaceItem, type RaceRow, type Season } from "@/core";
 
 // Every FBS game of 2026 through week 9, from fixtures/cfp-2026.json.
 const season = seasonFromCfbd((JSON.parse(readFileSync("fixtures/cfp-2026.json", "utf8")) as { snapshot: CfbdSnapshot }).snapshot);
@@ -165,8 +165,8 @@ describe("the playoff race", { timeout: 60_000 }, () => {
   const races = [board.race!, top, bottom];
 
   it("names the card and its columns", () => {
-    expect(board.race!.note).toBe("Projected seeds and final ranking");
-    expect(board.race!.columns).toEqual(["Seed", "Team", "Proj.", "Field"]);
+    expect(board.race!.note).toBe("Seeds if the season ended today. # is the current ranking.");
+    expect(board.race!.columns).toEqual(["Seed", "Playoff"]);
   });
 
   it("shows the page's team once, the field by seed and then the teams out by projected rank", () => {
@@ -253,6 +253,30 @@ describe("the playoff race", { timeout: 60_000 }, () => {
     const before = teams(board.race!).find((x) => x.me)!;
     expect(after.projected).toBeLessThanOrEqual(before.projected);
     expect(after.field).toBeGreaterThanOrEqual(before.field);
+  });
+
+  it("marks how far the picks moved each seed, and the teams they put in the field", () => {
+    const before = board.race!;
+    // Every game left that a team in the field plays goes against it, for the top half of the field.
+    const half = new Set(before.seeds.slice(0, before.seeds.length / 2));
+    const locks = Object.fromEntries(season.games.filter((g) => !g.completed && half.has(g.homeId) !== half.has(g.awayId))
+      .map((g) => [g.id, half.has(g.homeId) ? g.awayId : g.homeId]));
+    const after = run({ locks }).board!.race!;
+    const { note, moves } = raceMoves(after, before);
+    expect(note).toBe("With your picks. ▲▼ is the change in seed.");
+    after.seeds.forEach((id, k) => {
+      const was = before.seeds.indexOf(id);
+      expect(moves[id]).toBe(was < 0 ? "New" : was === k ? undefined : was > k ? `▲${was - k}` : `▼${k - was}`);
+    });
+    const shown = Object.values(moves).join(" ");
+    expect(shown).toContain("New");
+    expect(shown).toContain("▲");
+    // The other way round, the teams that rose fall back.
+    for (const [id, text] of Object.entries(raceMoves(before, after).moves)) if (text !== "New") expect(text).toBe(moves[Number(id)].replace(/▲|▼/, (x) => (x === "▲" ? "▼" : "▲")));
+  });
+
+  it("says so when the picks changed no seed", () => {
+    expect(raceMoves(board.race!, board.race!)).toEqual({ note: "With your picks. No seed has changed.", moves: {} });
   });
 });
 

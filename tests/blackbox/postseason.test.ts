@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  announcedField, checkFetch, formatPlayoff, independentOutlook, nationalView, playoffDetail, playoffRoute, seasonFromCfbd,
+  announcedField, checkFetch, explore, formatPlayoff, independentOutlook, nationalView, playoffDetail, playoffRoute, seasonFromCfbd,
   seasonOutlook, simulateNational, type CfbdSnapshot, type PlayoffGame, type Season,
 } from "@/core";
 
@@ -125,6 +125,17 @@ describe("the playoff once announced (2025, played out)", () => {
     ]);
     expect(v.bracket[10].a).toEqual({ teamId: id("Indiana"), seed: 1 });
     expect(v.note).toMatch(/^The field and seeds the committee announced/);
+  });
+});
+
+describe("the race card once the field is announced", () => {
+  it("reads In or Out, like the header, over the announced seeds", () => {
+    const race = explore(season, { conference: "SEC", iterations: 200, seed: 3, teamId: id("Texas") }).board!.race!;
+    expect(names(season, race.seeds)).toEqual(BRACKET_2025);
+    expect(race.note).toBe("The announced seeds. # is the current ranking.");
+    const rows = race.items.flatMap((x) => (x.kind === "team" ? [x] : []));
+    for (const x of rows) expect(x.text).toBe(x.seed === null ? "Out" : "In");
+    expect(new Set(rows.map((x) => x.text))).toEqual(new Set(["In", "Out"]));
   });
 });
 

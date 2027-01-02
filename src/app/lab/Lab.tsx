@@ -1,6 +1,7 @@
 "use client";
 // The Season Lab, design B: the stadium board. Header with what the last pick changed; the playoff field, the games
 // left and the conference races side by side (tabs on phones); a pinned team followed as you pick.
+import { FoldBar } from "@/app/FoldBar";
 import { FitName } from "@/app/FitName";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -724,29 +725,15 @@ function Field({ view, ranks, fieldView, name, abbr, focus, focusOdds }: {
               </div>
             )}
             {view.liveAll.length > view.live.length && (
-              <RankToggle id="rank-toggle" open={all} label={all ? view.topLabel : view.allLabel} onClick={() => setAll(!all)} />
+              <FoldBar id="rank-toggle" open={all} label={all ? view.topLabel : view.allLabel} onClick={() => setAll(!all)} />
             )}
             {all && view.liveAll.slice(view.live.length).map((r) => row(r))}
-            {all && <RankToggle open label={view.topLabel} name={view.backLabel} onClick={foldBack} />}
+            {all && <FoldBar open label={view.topLabel} name={view.backLabel} onClick={foldBack} />}
           </div>
         </div>
       )}
       {!p && <p className="text-sm text-ink-muted">This season&rsquo;s playoff isn&rsquo;t simulated.</p>}
     </>
-  );
-}
-
-/**
- * A full-width bar that opens or folds the rest of a list: the whole ranking, a race's other teams. It closes the card
- * when it comes last, and heads the rows below it when open.
- */
-function RankToggle({ id, open, label, name, onClick }: { id?: string; open: boolean; label: string; name?: string; onClick: () => void }) {
-  return (
-    <button id={id} type="button" aria-expanded={open} aria-label={name} onClick={onClick}
-      className="cond my-1.5 flex min-h-11 w-full items-center justify-between gap-2 border-y border-board-line bg-btn px-3.5 text-left text-[15px] font-semibold text-board-muted hover:bg-btn-hover hover:text-board-bright focus-visible:-outline-offset-2 last:-mb-1.5 last:rounded-b-[9px] last:border-b-0 lg:min-h-9">
-      {label}
-      <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8 9.5 4.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    </button>
   );
 }
 
@@ -1131,7 +1118,7 @@ function Races({ conferences, name, abbr, paged, focus }: { conferences: LabConf
               </div>
               {race.rows.filter((r) => isOpen || r.lead).map(row)}
               {race.moreText && (
-                <RankToggle key="more" open={isOpen} label={isOpen ? race.openText : race.moreText} name={`${c.name}: ${isOpen ? race.openText : race.moreText}`}
+                <FoldBar key="more" open={isOpen} label={isOpen ? race.openText : race.moreText} name={`${c.name}: ${isOpen ? race.openText : race.moreText}`}
                   onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(c.conference)) n.delete(c.conference); else n.add(c.conference); return n; })} />
               )}
               {isOpen && race.out.map(row)}

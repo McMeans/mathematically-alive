@@ -245,20 +245,27 @@ Tags on a row:
 
 ### Races
 
-- `PlayoffRaceCard` / `RaceBlock`: column headings from the core (`race.columns`), then rows of seed, team, projected
-  rank and odds. Lines between rows are dashed: `bye` and `bid` lines in `board-line` with a `board-muted` label, the
+- `PlayoffRaceCard` / `RaceBlock`: "Seed" and "Playoff" headings from the core (`race.columns`), then rows of seed,
+  current rank and team, and playoff odds ("In"/"Out" once the field is announced). Three numbers a row, no more: the
+  line under the title says what they are. With picks made, each seed they moved gets its change before the odds (`▲2` in
+  `root`, `▼1` in `drop`, "New"; `raceMoves`); `#` stays the current ranking, as everywhere on the page. Rows are
+  styled like the CFP seeds (34px rows, 17px names, 15px odds, a `board-line` card border). The bid tag
+  stays under the seed, as the rail is too narrow for it beside the name. The last block ends in a foot bar (`FOOT_BAR`)
+  linking to the Lab; an arrow on a bar leaves the page, a chevron opens in place. Lines between rows are dashed: `bye` and `bid` lines in `board-line` with a `board-muted` label, the
   **cut** line in `board-muted` with a `board-text` label (lines stay neutral). `⋯` marks a gap, "Next in line"
   introduces the teams out (dimmed to `board-muted`). The page's team is lit: `bg-me`, a `lamp` bar on the left, name
   and odds in `lamp`. A row under the line gets the
   faint wash and a `board-line` bar. A Group of Six page shows its **Group of Six block first** (its race for the bid),
   then the at-large field, each block with its own title.
-- `ConferenceRace`: the five likeliest plus the page's team, record and title-game odds; the page's team is the only
-  one lit (`BoardRow`).
+- `ConferenceRace` (`teamRace` in the core): the Lab's race rows, with one odds column. The four best odds still alive or
+  sure of it, plus the page's team (lit, even when out; its "Out" stays neutral); a `FoldBar` opens the rest, teams out
+  below it in `board-muted`, best record first. A page's team that is out sits above the bar only while folded ("16 more
+  out"); open, it moves to its place among the teams out ("17 out"), still lit, as the top 25 does with a pinned team.
 - Lab `Races`: one table per conference (`labRace`), the conference name and column labels on its first line, then
   rows styled like the CFP seeds (34px, no lines between, 17px names, 15px odds): logo, rank, name and conference
   record (`FitName`), odds. No place number: it would read as the standings. The line under the pane's title says
   records are conference games, since the seeds show overall ones. Before a tap: the four best odds, plus
-  the pinned team (lit, even when out; its "Out" stays neutral) and the picked winner. A `RankToggle` bar names what the tap
+  the pinned team (lit, even when out; its "Out" stays neutral) and the picked winner. A `FoldBar` bar names what the tap
   adds ("3 more alive, 8 out"); open, it heads the teams proven out. Rows look the same in both states: a tap only adds.
 
 ### Best shot
@@ -381,7 +388,7 @@ The iPhone icon (`src/app/apple-icon.tsx`) is the mint ball with a near-black pu
   in `lamp`, then "Seed 1" in `board-muted`.
 - The Lab's seeds and top 25 show each team's record (picks counted, a picked title game too) small in `board-muted`
   after the name. Rank tags are the current ranking only; the Lab shows no projected-seed tags beside names.
-- The Lab's top 25 opens to every FBS team with a `RankToggle` under #25, the same bar the races use: full width,
+- The Lab's top 25 opens to every FBS team with a `FoldBar` under #25, the same bar the races use: full width,
   `btn` fill, `board-line` edges, a 15px `cond` label in `board-muted` on the left and a chevron on the right that turns
   when open; 44px on phones, 36px on desktop. It closes the card when it comes last. "All 138 (projection)" closed and
   "Top 25" open (labels from the core's `allLabel`/`topLabel`). "Projection" flags that places past 25 come from our committee stand-in. Open, a second

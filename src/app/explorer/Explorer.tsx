@@ -353,7 +353,7 @@ export function Explorer({ initial, intro, ...common }: Common & { initial: Resu
       }
       rail={
         <>
-          {board?.race && <PlayoffRaceCard race={board.race} lab={labHref(locks, teamId, titles)} />}
+          {board?.race && <PlayoffRaceCard race={board.race} before={picks.length === 0 || board === initial.board ? null : initial.board?.race ?? null} lab={labHref(locks, teamId, titles)} />}
           <ConferenceRace outlook={outlook} names={names} teamId={teamId} label={`${conferenceName(conference)} race`} sub={words.oddsHeading} titleGame={words.titleGame} />
           <YourPicks picks={picks} names={names} onRemove={remove} />
           <p className="text-xs text-ink-muted">* Playoff odds are our own estimate, not the committee. Odds from {ITERATIONS.toLocaleString("en-US")} simulated seasons; “In” and “Out” are proven. {dataNote(through)}</p>
@@ -404,7 +404,7 @@ export function IndependentExplorer({ initial, ...common }: Common & { initial: 
       }
       rail={
         <>
-          {board?.race && <PlayoffRaceCard race={board.race} lab={lab} />}
+          {board?.race && <PlayoffRaceCard race={board.race} before={picks.length === 0 || board === initial.board ? null : initial.board?.race ?? null} lab={lab} />}
           <YourPicks picks={picks} names={names} onRemove={(id) => pick(Number(id.slice(1)), undefined)} />
           <p className="text-xs text-ink-muted">* Playoff odds are our own estimate, not the committee. {dataNote(through)}</p>
           <Colophon />
