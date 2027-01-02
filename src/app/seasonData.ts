@@ -6,7 +6,8 @@ import { seasonFromWeek, type Season } from "@/core";
 import data from "./data/season.json";
 
 const year = Number(process.env.NEXT_PUBLIC_PREVIEW_YEAR) || null;
-const week = Number(process.env.NEXT_PUBLIC_PREVIEW_WEEK) || null;
+// Ignored outside `next dev`, so a stray setting can never rewind the live site.
+const week = process.env.NODE_ENV === "development" ? Number(process.env.NEXT_PUBLIC_PREVIEW_WEEK) || null : null;
 
 const real = data as Season;
 const relabeled: Season = year ? { ...real, year } : real;
